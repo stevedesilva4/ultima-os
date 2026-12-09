@@ -34,7 +34,7 @@ jobs:
           - image: ultima-os
             base: ghcr.io/ublue-os/kinoite-main
           - image: ultima-os-nvidia
-            base: ghcr.io/ublue-os/kinoite-nvidia-open
+            base: ghcr.io/ublue-os/kinoite-nvidia
     env:
       IMAGE_NAME: ${{ matrix.image }}
 
