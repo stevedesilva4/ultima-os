@@ -16,6 +16,9 @@ Usage:
   ultima-assistant --quick                          small pop-up (Meta+Space)
   ultima-assistant --dry-run "tidy my downloads"    show what would run
   ultima-assistant --status                         which AI is available
+  ultima-assistant --undo                           undo the last request
+  ultima-assistant --json "..."                     machine-readable output (the panel uses it)
+  ultima-assistant --json --do TOOL '{"arg": 1}'    run one action, e.g. after "Allow"
 
 Settings live in ~/.config/ultima/assistant.json, for example:
   {"backend": "auto", "local_model": "qwen3:4b",
@@ -41,7 +44,12 @@ DEFAULTS = {
     "cloud_model": "claude-sonnet-5-5",
     "ask_before_changes": True,
 }
+STATE_DIR = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "ultima"
+UNDO_FILE = STATE_DIR / "assistant-undo.json"
+MEMORY_FILE = CONFIG_DIR / "assistant-memory.json"
 GLASS_ID_FILE = Path("/usr/share/ultima/glass-effect-id")
+LAYOUT_OF = {"org.ultima.desktop": "ultima", "org.ultima.familiar.desktop": "familiar",
+             "org.ultima.polished.desktop": "polished"}
 COLORS = {"blue": "#3a78f0", "purple": "#8b5cf6", "violet": "#8b5cf6", "red": "#e5484d",
           "orange": "#f76b15", "green": "#12a594", "teal": "#12a594", "pink": "#d6409f"}
 FOLDERS = {
@@ -74,6 +82,18 @@ def cloud_key():
     return key
 
 
+def load_memory():
+    try:
+        return json.loads(MEMORY_FILE.read_text()).get("facts", [])
+    except (OSError, ValueError):
+        return []
+
+
+def save_memory(facts):
+    MEMORY_FILE.parent.mkdir(parents=True, exist_ok=True)
+    MEMORY_FILE.write_text(json.dumps({"facts": facts[-50:]}, indent=1))
+
+
 # --------------------------------------------------------------------------
 # Actions: the only things the assistant can do. Each one says whether it
 # changes the PC in a way that needs a yes first.
@@ -82,6 +102,72 @@ class Actions:
     def __init__(self, dry_run=False, home=None):
         self.dry_run = dry_run
         self.home = Path(home or Path.home())
+        self.journal = []      # how to undo what this request changed
+
+    def _read(self, file, group, key):
+        if self.dry_run:
+            return ""
+        try:
+            return subprocess.run(["kreadconfig6", "--file", file, "--group", group, "--key", key],
+                                  capture_output=True, text=True, timeout=10).stdout.strip()
+        except (OSError, subprocess.TimeoutExpired):
+            return ""
+
+    def _remember_undo(self, tool, **args):
+        self.journal.append({"tool": tool, "args": args})
+
+    def save_journal(self, request):
+        if self.dry_run or not self.journal:
+            return
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        try:
+            history = json.loads(UNDO_FILE.read_text())
+        except (OSError, ValueError):
+            history = []
+        history.append({"request": request, "undo": list(reversed(self.journal))})
+        UNDO_FILE.write_text(json.dumps(history[-20:], indent=1))
+        self.journal = []
+
+    def undo_last(self):
+        try:
+            history = json.loads(UNDO_FILE.read_text())
+        except (OSError, ValueError):
+            history = []
+        if not history:
+            return "there is nothing to undo"
+        last = history[-1]
+        if self.dry_run:
+            return f"would undo: {last['request']}"
+        results = []
+        for step in last["undo"]:
+            if step["tool"] == "move_back":
+                for src, dst in step["args"]["moves"]:
+                    if Path(dst).exists() and not Path(src).exists():
+                        shutil.move(dst, src)
+                results.append(f"moved {len(step['args']['moves'])} files back")
+            elif step["tool"] in ("set_layout", "set_theme", "set_accent", "set_glass", "raw_scheme"):
+                results.append(getattr(self, step["tool"])(**step["args"]))
+        UNDO_FILE.write_text(json.dumps(history[:-1], indent=1))
+        self.journal = []
+        return f"undid \"{last['request']}\"" + (f" ({'; '.join(r for r in results if r)})" if results else "")
+
+    def raw_scheme(self, scheme):
+        return self._run("plasma-apply-colorscheme", scheme)
+
+    def remember(self, fact):
+        facts = load_memory()
+        if fact not in facts:
+            facts.append(fact)
+            if not self.dry_run:
+                save_memory(facts)
+        return f"I'll remember: {fact}"
+
+    def forget(self, about):
+        facts = load_memory()
+        keep = [f for f in facts if about.lower() not in f.lower()]
+        if not self.dry_run:
+            save_memory(keep)
+        return f"forgot {len(facts) - len(keep)} note(s) about {about}"
 
     def _run(self, *cmd):
         if self.dry_run:
@@ -98,18 +184,27 @@ class Actions:
     def set_layout(self, layout):
         if layout not in ("ultima", "familiar", "polished"):
             return "layout must be ultima, familiar or polished"
+        before = LAYOUT_OF.get(self._read("kdeglobals", "KDE", "LookAndFeelPackage"))
+        if before and before != layout:
+            self._remember_undo("set_layout", layout=before)
         return self._run("ultima-layout", layout)
 
     def set_theme(self, mode):
         scheme = {"dark": "BreezeDark", "light": "BreezeLight"}.get(mode)
         if not scheme:
             return "mode must be dark or light"
+        before = self._read("kdeglobals", "General", "ColorScheme")
+        if before and before != scheme:
+            self._remember_undo("raw_scheme", scheme=before)
         return self._run("plasma-apply-colorscheme", scheme)
 
     def set_accent(self, color):
         color = COLORS.get(color.lower().strip(), color.strip())
         if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
             return "color must be a name like purple or a hex value like #8b5cf6"
+        before = self._read("kdeglobals", "General", "AccentColor")
+        if re.fullmatch(r"\d+,\d+,\d+", before or ""):
+            self._remember_undo("set_accent", color="#%02x%02x%02x" % tuple(int(x) for x in before.split(",")))
         return self._run("plasma-apply-colorscheme", "--accent-color", color)
 
     def set_glass(self, level):
@@ -121,6 +216,10 @@ class Actions:
             return "level must be liquid, frosted or off"
         if level == "liquid" and not effect:
             return "the liquid glass effect is not installed on this PC"
+        was = ("liquid" if effect and self._read("kwinrc", "Plugins", f"{effect}Enabled") == "true"
+               else "frosted" if self._read("kwinrc", "Plugins", "blurEnabled") != "false" else "off")
+        if not self.dry_run and was != level:
+            self._remember_undo("set_glass", level=was)
         results = []
         if effect:
             results.append(self._run("kwriteconfig6", "--file", "kwinrc", "--group", "Plugins",
@@ -191,7 +290,7 @@ class Actions:
         src = self.home / folder
         if not src.is_dir():
             return f"{src} does not exist"
-        moved = {}
+        moved, pairs = {}, []
         for f in sorted(src.iterdir()):
             if not f.is_file():
                 continue
@@ -201,7 +300,10 @@ class Actions:
             if not self.dry_run:
                 (self.home / dest).mkdir(exist_ok=True)
                 shutil.move(str(f), str(self.home / dest / f.name))
+                pairs.append((str(f), str(self.home / dest / f.name)))
             moved[dest] = moved.get(dest, 0) + 1
+        if pairs:
+            self._remember_undo("move_back", moves=pairs)
         if not moved:
             return f"{folder} is already tidy"
         verb = "would move" if self.dry_run else "moved"
@@ -253,14 +355,26 @@ TOOLS = [
      {"folder": {"type": "string"}}, True),
     ("show_desktop", "Minimise every window to show the desktop.", {}, False),
     ("system_status", "Report memory, disk, load and battery.", {}, False),
+    ("undo_last", "Undo the changes made by the user's previous request.", {}, False),
+    ("remember", "Remember a preference or fact about the user for later requests.",
+     {"fact": {"type": "string"}}, False),
+    ("forget", "Forget remembered notes that mention a word.", {"about": {"type": "string"}}, False),
 ]
 RISKY = {name for name, _, _, risky in TOOLS if risky}
 SYSTEM_PROMPT = (
     "You are Ultima Assistant, built into Ultima OS (a Linux desktop based on Fedora and KDE "
     "Plasma). Do what the user asks by calling the tools. Call several tools if the request has "
     "several parts. If no tool fits, say briefly what you can do instead. Keep replies to one or "
-    "two short sentences in plain words. Never invent results; report what the tools returned."
+    "two short sentences in plain words. Never invent results; report what the tools returned. "
+    "When the user says something worth keeping (a preference, a name, a habit), call remember."
 )
+
+
+def system_prompt():
+    facts = load_memory()
+    if not facts:
+        return SYSTEM_PROMPT
+    return SYSTEM_PROMPT + "\nWhat you remember about this user:\n" + "\n".join("- " + f for f in facts)
 
 
 # --------------------------------------------------------------------------
@@ -319,8 +433,16 @@ def rule_plan(text):
         add("open_app", name=m.group(1).strip())
     if has(r"show (the )?desktop|minimi[sz]e (all|every)|hide (all|every)"):
         add("show_desktop")
-    if has(r"\b(memory|ram|cpu|battery|storage|slow)\b|disk space|how is my (pc|computer)"):
+    if has(r"\b(memory|ram|cpu|battery|storage|slow)\b|disk space|how is my (pc|computer)") and not has(r"\bremember\b"):
         add("system_status")
+    if has(r"\b(undo|revert|put it back|change it back|go back)\b"):
+        return [("undo_last", {})]
+    m = re.match(r"\s*(?:please\s+)?remember(?: that)?\s+(.+)", text, re.I)
+    if m:
+        return [("remember", {"fact": m.group(1).strip().rstrip(".")})]
+    m = re.match(r"\s*forget(?: about)?\s+(.+)", text, re.I)
+    if m:
+        return [("forget", {"about": m.group(1).strip().rstrip(".")})]
     return steps
 
 
@@ -355,7 +477,7 @@ class Local:
             for n, d, p, _ in TOOLS]
 
     def run(self, text, call_tool):
-        msgs = [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": text}]
+        msgs = [{"role": "system", "content": system_prompt()}, {"role": "user", "content": text}]
         for _ in range(6):
             r = post_json(self.cfg["ollama_url"] + "/api/chat",
                           {"model": self.cfg["local_model"], "messages": msgs, "tools": self.tools,
@@ -388,7 +510,7 @@ class Cloud:
         msgs = [{"role": "user", "content": text}]
         for _ in range(6):
             r = post_json(self.URL, {"model": self.cfg["cloud_model"], "max_tokens": 1024,
-                                     "system": SYSTEM_PROMPT, "tools": self.tools, "messages": msgs},
+                                     "system": system_prompt(), "tools": self.tools, "messages": msgs},
                           headers={"x-api-key": self.key, "anthropic-version": "2023-06-01"})
             content = r.get("content", [])
             msgs.append({"role": "assistant", "content": content})
@@ -430,7 +552,10 @@ class Terminal:
     def say(self, text):
         print(text, flush=True)
 
-    def confirm(self, text):
+    def step(self, label, result, ok):
+        self.say(f"  {'✓' if ok else '✗'} {label}: {result}")
+
+    def confirm(self, text, tool=None, args=None):
         if not sys.stdin.isatty():
             self.say(text + " (skipped: no one to ask)")
             return False
@@ -439,15 +564,34 @@ class Terminal:
 
 class Popup:
     def say(self, text):
-        subprocess.run(["notify-send", "-a", "Ultima Assistant", "-i", "ultima-os", "Ultima Assistant", text])
+        subprocess.run(["notify-send", "-a", "Ultima Assistant", "-i", "ultima-assistant", "Ultima Assistant", text])
 
-    def confirm(self, text):
+    def step(self, label, result, ok):
+        pass
+
+    def confirm(self, text, tool=None, args=None):
         return subprocess.run(["kdialog", "--title", "Ultima Assistant", "--yesno", text]).returncode == 0
 
     def ask(self):
         r = subprocess.run(["kdialog", "--title", "Ultima Assistant", "--inputbox",
                             "What should I do?"], capture_output=True, text=True)
         return r.stdout.strip() if r.returncode == 0 else ""
+
+
+class Json:
+    """One JSON object per line, for the desktop panel."""
+    def _out(self, **kw):
+        print(json.dumps(kw), flush=True)
+
+    def say(self, text):
+        self._out(type="reply", text=text)
+
+    def step(self, label, result, ok):
+        self._out(type="step", label=label, result=result, ok=ok)
+
+    def confirm(self, text, tool=None, args=None):
+        self._out(type="ask", label=text.rstrip("?"), tool=tool, args=args or {})
+        return None
 
 
 DESCRIBE = {
@@ -461,6 +605,9 @@ DESCRIBE = {
     "organize_folder": lambda a: f"Move pictures, documents, music and videos out of {a.get('folder') or 'Downloads'}",
     "show_desktop": lambda a: "Show the desktop",
     "system_status": lambda a: "Check how the PC is doing",
+    "undo_last": lambda a: "Undo the last request",
+    "remember": lambda a: f"Remember: {a.get('fact')}",
+    "forget": lambda a: f"Forget notes about {a.get('about')}",
 }
 
 
@@ -473,14 +620,19 @@ def handle(text, ui, cfg, actions, backend=None):
         args = {k: v for k, v in (args or {}).items() if k in dict((n, p) for n, _, p, _ in TOOLS)[name]}
         label = DESCRIBE[name](args)
         if name in RISKY and cfg.get("ask_before_changes", True) and not actions.dry_run:
-            if not ui.confirm(f"{label}?"):
+            ok = ui.confirm(f"{label}?", name, args)
+            if ok is None:
+                return "not done yet: the user approves it with the Allow button in the panel"
+            if not ok:
                 ui.say(f"  skipped: {label}")
                 return "the user said no, so this was not done"
         try:
             result = getattr(actions, name)(**args)
         except Exception as e:  # report, never crash the conversation
             result = f"failed: {e}"
-        ui.say(f"  ✓ {label}: {result}" if not str(result).startswith(("failed", "no app", "nothing")) else f"  ✗ {label}: {result}")
+        ok = not (str(result).startswith(("failed", "no app", "nothing called", "there is nothing"))
+                  or str(result).endswith(("is not installed", "took too long")))
+        ui.step(label, str(result), ok)
         return str(result)
 
     try:
@@ -490,6 +642,7 @@ def handle(text, ui, cfg, actions, backend=None):
             raise
         ui.say(f"({backend.name} is not answering: {e}. Using built-in rules.)")
         reply = Rules().run(text, call_tool)
+    actions.save_journal(text)
     if reply:
         ui.say(reply)
     return reply
@@ -502,11 +655,34 @@ def main(argv=None):
     ap.add_argument("--dry-run", action="store_true", help="show the steps without doing them")
     ap.add_argument("--backend", choices=["auto", "local", "cloud", "rules"], help="where the AI runs")
     ap.add_argument("--status", action="store_true", help="show which AI is available")
+    ap.add_argument("--undo", action="store_true", help="undo the last request")
+    ap.add_argument("--json", action="store_true", help="print JSON lines (for the panel)")
+    ap.add_argument("--do", nargs=2, metavar=("TOOL", "ARGS"), help="run one action with JSON args")
+    ap.add_argument("--memory", action="store_true", help="show what the assistant remembers")
     a = ap.parse_args(argv)
     cfg = load_config()
     if a.backend:
         cfg["backend"] = a.backend
     actions = Actions(dry_run=a.dry_run)
+    out = Json() if a.json else Terminal()
+    if a.memory:
+        for f in load_memory():
+            print("- " + f)
+        return 0
+    if a.undo:
+        out.say(actions.undo_last())
+        return 0
+    if a.do:
+        tool, args = a.do[0], json.loads(a.do[1] or "{}")
+        if tool not in DESCRIBE:
+            out.say(f"unknown action {tool}")
+            return 2
+        allowed = dict((n, p) for n, _, p, _ in TOOLS)[tool]
+        args = {k: v for k, v in args.items() if k in allowed}
+        result = str(getattr(actions, tool)(**args))
+        out.step(DESCRIBE[tool](args), result, not result.startswith("failed"))
+        actions.save_journal(DESCRIBE[tool](args))
+        return 0
 
     if a.status:
         print(f"Local AI ({cfg['local_model']} via Ollama): {'ready' if ollama_ready(cfg) else 'not ready, run ultima-ai-setup'}")
@@ -519,7 +695,7 @@ def main(argv=None):
         if text:
             handle(text, ui, cfg, actions)
         return 0
-    ui = Terminal()
+    ui = out
     if a.request:
         handle(" ".join(a.request), ui, cfg, actions)
         return 0

@@ -8,6 +8,7 @@ bar.floating = false
 bar.addWidget("org.kde.plasma.kickoff")
 bar.addWidget("org.kde.plasma.appmenu")
 bar.addWidget("org.kde.plasma.panelspacer")
+bar.addWidget("org.ultima.assistant")
 bar.addWidget("org.kde.plasma.systemtray")
 var clock = bar.addWidget("org.kde.plasma.digitalclock")
 clock.currentConfigGroup = ["Appearance"]

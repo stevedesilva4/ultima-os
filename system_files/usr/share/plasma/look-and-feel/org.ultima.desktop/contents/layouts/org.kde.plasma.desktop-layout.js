@@ -16,6 +16,9 @@ start.writeConfig("icon", "ultima-start")
 start.writeConfig("favoritesDisplay", "0")
 start.writeConfig("applicationsDisplay", "1")
 
+// Ultima Assistant, right next to Start
+taskbar.addWidget("org.ultima.assistant")
+
 var tasks = taskbar.addWidget("org.kde.plasma.icontasks")
 tasks.currentConfigGroup = ["General"]
 tasks.writeConfig("launchers", [

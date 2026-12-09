@@ -11,6 +11,7 @@ start.currentConfigGroup = ["General"]
 start.writeConfig("icon", "ultima-start")
 
 // Pinned and running apps
+taskbar.addWidget("org.ultima.assistant")
 var tasks = taskbar.addWidget("org.kde.plasma.icontasks")
 tasks.currentConfigGroup = ["General"]
 tasks.writeConfig("launchers", [

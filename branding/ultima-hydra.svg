@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="u-body" gradientUnits="userSpaceOnUse" x1="40" y1="40" x2="216" y2="236">
+      <stop offset="0" stop-color="#3b82f6"/>
+      <stop offset=".5" stop-color="#8b5cf6"/>
+      <stop offset="1" stop-color="#14b8a6"/>
+    </linearGradient>
+    <linearGradient id="u-shine" gradientUnits="userSpaceOnUse" x1="0" y1="30" x2="0" y2="100">
+      <stop offset="0" stop-color="#fff" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <!-- a serpent head in profile, facing right, jaws open; the neck joins at 0,0 -->
+    <path id="u-head" d="M-13 11 C-19 -5 -9 -22 9 -25 C20 -26 32 -22 42 -17 C48 -14 47 -9 41 -8 L23 -3 L39 5 C45 8 42 14 35 14 L7 15 C-3 17 -10 16 -13 11 Z"/>
+  </defs>
+  <g fill="none" stroke="url(#u-body)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round">
+    <!-- the U of Ultima: one body, three necks -->
+    <path d="M70 92 C56 120 58 158 80 188 C94 206 112 214 128 214 C144 214 162 206 176 188 C198 158 200 120 186 92"/>
+    <path d="M128 210 C122 178 136 150 130 116 C128 100 128 84 130 72"/>
+  </g>
+  <g fill="url(#u-body)">
+    <use href="#u-head" transform="translate(186 88) rotate(-38)"/>
+    <use href="#u-head" transform="translate(70 88) scale(-1 1) rotate(-38)"/>
+    <use href="#u-head" transform="translate(130 66) rotate(-82)"/>
+  </g>
+  <g fill="url(#u-shine)">
+    <use href="#u-head" transform="translate(186 88) rotate(-38)"/>
+    <use href="#u-head" transform="translate(70 88) scale(-1 1) rotate(-38)"/>
+    <use href="#u-head" transform="translate(130 66) rotate(-82)"/>
+  </g>
+  <g fill="#0e1226">
+    <circle cx="0" cy="0" r="4" transform="translate(186 88) rotate(-38) translate(10 -13)"/>
+    <circle cx="0" cy="0" r="4" transform="translate(70 88) scale(-1 1) rotate(-38) translate(10 -13)"/>
+    <circle cx="0" cy="0" r="4" transform="translate(130 66) rotate(-82) translate(10 -13)"/>
+  </g>
+</svg>

@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "Ultima OS" }],
+        "Category": "System Information",
+        "Description": "Ask your PC to do things in plain words",
+        "Icon": "ultima-assistant",
+        "Id": "org.ultima.assistant",
+        "License": "GPL-3.0-or-later",
+        "Name": "Ultima Assistant",
+        "Version": "0.2",
+        "Website": "https://github.com/stevedesilva4/ultima-os"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}
