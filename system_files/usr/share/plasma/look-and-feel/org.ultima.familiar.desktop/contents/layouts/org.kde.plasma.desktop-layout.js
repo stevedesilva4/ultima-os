@@ -15,7 +15,8 @@ var tasks = taskbar.addWidget("org.kde.plasma.icontasks")
 tasks.currentConfigGroup = ["General"]
 tasks.writeConfig("launchers", [
     "applications:org.kde.dolphin.desktop",
-    "applications:org.mozilla.firefox.desktop",
+    "applications:com.google.Chrome.desktop",
+    "applications:com.visualstudio.code.desktop",
     "applications:org.libreoffice.LibreOffice.desktop",
     "applications:com.usebottles.bottles.desktop",
     "applications:org.kde.discover.desktop"

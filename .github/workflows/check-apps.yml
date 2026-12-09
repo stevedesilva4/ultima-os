@@ -1,0 +1,23 @@
+name: Check the first-boot app list
+
+# Confirms every app in system_files/usr/share/ultima/apps.list exists on
+# Flathub, so a typo or a renamed app shows up here and not on someone's PC.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - system_files/usr/share/ultima/apps.list
+      - system_files/usr/bin/ultima-flatpak-setup
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Flatpak
+        run: sudo apt-get update && sudo apt-get install -y flatpak
+      - name: Check every app ID on Flathub
+        run: |
+          sudo ULTIMA_APPS_LIST="$PWD/system_files/usr/share/ultima/apps.list" \
+            bash system_files/usr/bin/ultima-flatpak-setup --check | tee result.txt
+          ! grep -q '^MISSING' result.txt

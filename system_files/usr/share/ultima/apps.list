@@ -1,0 +1,50 @@
+# Apps Ultima OS installs from Flathub on first boot.
+# Format: GROUP  APP-ID[|FALLBACK-ID]  description
+# When an ID is missing on Flathub, the next one after "|" is tried.
+# Edit or re-run any time:  sudo ultima-flatpak-setup  (or: ultima-flatpak-setup --group dev)
+
+# --- Essentials ---
+essentials  com.google.Chrome                                 Google Chrome, the default web browser
+essentials  org.mozilla.firefox                               Firefox web browser
+essentials  org.libreoffice.LibreOffice                       Office suite for Word, Excel and PowerPoint files
+essentials  org.onlyoffice.desktopeditors                     ONLYOFFICE, a Microsoft Office look-alike
+essentials  org.videolan.VLC                                  Plays any video or audio file
+essentials  com.usebottles.bottles                            Runs Windows apps (.exe, .msi)
+essentials  com.github.tchx84.Flatseal                        Manages app permissions
+essentials  it.mijorus.gearlever                              Installs and manages AppImage apps
+essentials  org.qbittorrent.qBittorrent                       Torrent downloader
+essentials  com.bitwarden.desktop                             Password manager
+essentials  md.obsidian.Obsidian                              Notes
+
+# --- Coding ---
+dev         com.visualstudio.code                             Visual Studio Code
+dev         com.jetbrains.PyCharm-Community|com.jetbrains.PyCharm|com.jetbrains.PyCharm-Professional  PyCharm for Python
+dev         com.jetbrains.IntelliJ-IDEA-Community|com.jetbrains.IntelliJ-IDEA-Ultimate  IntelliJ IDEA for Java and Kotlin
+dev         com.google.AndroidStudio                          Android Studio
+dev         io.github.shiftey.Desktop                         GitHub Desktop
+dev         com.getpostman.Postman                            Postman for testing APIs
+dev         io.dbeaver.DBeaverCommunity                       DBeaver database tool
+dev         io.podman_desktop.PodmanDesktop                   Podman Desktop for containers
+
+# --- Creative ---
+creative    org.gimp.GIMP                                     GIMP photo editor
+creative    org.inkscape.Inkscape                             Inkscape vector drawing
+creative    org.kde.krita                                     Krita digital painting
+creative    org.blender.Blender                               Blender 3D
+creative    com.obsproject.Studio                             OBS Studio screen recording and streaming
+creative    org.kde.kdenlive                                  Kdenlive video editor
+creative    org.audacityteam.Audacity                         Audacity audio editor
+
+# --- Communication ---
+social      org.mozilla.Thunderbird                           Thunderbird email
+social      com.discordapp.Discord                            Discord
+social      com.slack.Slack                                   Slack
+social      us.zoom.Zoom                                      Zoom
+social      org.telegram.desktop                              Telegram
+social      com.github.IsmaelMartinez.teams_for_linux         Microsoft Teams (unofficial client)
+social      com.spotify.Client                                Spotify
+
+# --- Games ---
+games       com.valvesoftware.Steam                           Steam, with Proton for Windows games
+games       com.heroicgameslauncher.hgl                       Heroic for Epic, GOG and Amazon games
+games       net.lutris.Lutris                                 Lutris game manager

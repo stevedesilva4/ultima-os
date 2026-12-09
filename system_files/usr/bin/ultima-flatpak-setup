@@ -1,20 +1,57 @@
 #!/bin/bash
-# Installs Ultima's default apps from Flathub. Runs once, on first boot with
-# a network connection (see ultima-flatpak-setup.service). Safe to re-run.
-set -euo pipefail
+# Installs Ultima's apps from Flathub (list: /usr/share/ultima/apps.list).
+# Runs once, on first boot with a network connection
+# (ultima-flatpak-setup.service). Safe to re-run; installed apps are updated.
+#   ultima-flatpak-setup                 install every group
+#   ultima-flatpak-setup --group dev     install one group (essentials, dev,
+#                                        creative, social, games)
+#   ultima-flatpak-setup --check         only report which IDs exist on Flathub
+set -uo pipefail
 
-APPS=(
-    com.usebottles.bottles        # Run Windows apps (.exe) with Wine
-    org.mozilla.firefox           # Web browser
-    org.libreoffice.LibreOffice   # Office suite that opens Word/Excel files
-    org.videolan.VLC              # Plays any video or audio file
-    com.github.tchx84.Flatseal    # Manage app permissions
-)
+LIST=${ULTIMA_APPS_LIST:-/usr/share/ultima/apps.list}
+group="" check=false
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --group) group=$2; shift 2 ;;
+        --check) check=true; shift ;;
+        *) echo "Usage: ultima-flatpak-setup [--group NAME] [--check]" >&2; exit 2 ;;
+    esac
+done
 
 flatpak remote-add --system --if-not-exists flathub \
     https://dl.flathub.org/repo/flathub.flatpakrepo
 
-flatpak install --system --noninteractive --or-update flathub "${APPS[@]}"
+# Essentials go first so the browser and office apps arrive soonest.
+order="essentials dev creative social games"
+[ -n "$group" ] && order=$group
 
-mkdir -p /var/lib/ultima
-touch /var/lib/ultima/flatpak-setup-done
+failed=() missing=() done_ok=()
+for g in $order; do
+    while read -r grp ids _; do
+        [ "$grp" = "$g" ] || continue
+        picked=""
+        IFS='|' read -ra choices <<< "$ids"
+        for id in "${choices[@]}"; do
+            if flatpak remote-info --system flathub "$id" >/dev/null 2>&1; then picked=$id; break; fi
+        done
+        if [ -z "$picked" ]; then
+            echo "MISSING on Flathub: $ids"; missing+=("$ids"); continue
+        fi
+        if $check; then echo "ok $picked"; continue; fi
+        echo "==> Installing $picked"
+        if flatpak install --system --noninteractive --or-update flathub "$picked"; then
+            done_ok+=("$picked")
+        else
+            failed+=("$picked")
+        fi
+    done < <(grep -vE '^\s*(#|$)' "$LIST")
+done
+
+echo "Installed or updated: ${#done_ok[@]}. Failed: ${failed[*]:-none}. Not on Flathub: ${missing[*]:-none}"
+# Only mark first-boot setup done when nothing failed; systemd retries otherwise
+if ! $check && [ -z "$group" ] && [ ${#failed[@]} -eq 0 ]; then
+    mkdir -p /var/lib/ultima
+    touch /var/lib/ultima/flatpak-setup-done
+fi
+# A failed download does not stop the others; exit non-zero so systemd retries
+[ ${#failed[@]} -eq 0 ]

@@ -22,7 +22,18 @@ grep -q '^DEFAULT_HOSTNAME=' /usr/lib/os-release \
     || echo 'DEFAULT_HOSTNAME="ultima"' >> /usr/lib/os-release
 
 ### Packages from the Fedora repos
+# Desktop extras, plus developer tools that work best on the system itself
+# (compilers and runtimes; editors and IDEs come from Flathub on first boot).
 dnf5 install -y --skip-unavailable \
+    git git-lfs gh \
+    gcc gcc-c++ make cmake ninja-build gdb \
+    python3-pip python3-devel pipx \
+    nodejs npm \
+    golang rust cargo \
+    java-latest-openjdk-devel java-21-openjdk-devel maven \
+    okular gwenview ark kate kcalc \
+    sqlite \
+    android-tools \
     fastfetch \
     kdialog \
     kvantum \
