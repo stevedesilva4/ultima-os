@@ -467,7 +467,7 @@ function appBody(n){const a=STORE.find(s=>s[0]===n)||[n,'','exe',true,'app'];con
  if(k==='media')return `<div style="height:100%;display:grid;place-items:center;align-content:center;gap:14px;background:linear-gradient(160deg,#2b1d3f,#11131c);color:#fff"><div style="width:120px;height:120px;border-radius:18px;background:linear-gradient(135deg,#ff7a59,#8b5cf6)"></div><b>Now playing: Sample track</b><div style="display:flex;gap:18px;font-size:20px"><button aria-label="Previous">⏮</button><button aria-label="Play or pause" data-pp>⏸</button><button aria-label="Next">⏭</button></div></div>`;
  if(k==='web')return APPS.browser.render();
  if(k==='doc')return `<textarea class="np" aria-label="${esc(n)} document">${esc(n)}: new document\n\nType here. Files save as .docx, .xlsx and .pptx so they open in Microsoft Office too.</textarea>`;
- return `<div class="pad" style="display:grid;place-items:center;align-content:center;height:100%;gap:10px;text-align:center">${icon(a[2],72)}<h2>${esc(n)}</h2><p class="muted">${esc(a[1]||'App')} · installed from Flathub and running on Ultima OS.</p></div>`}
+ return `<div class="pad" style="display:grid;place-items:center;align-content:center;height:100%;gap:10px;text-align:center">${icon(a[2],72)}<h2>${esc(n)}</h2><p class="muted">${esc(a[1]||'App')} · ${a[2]==='apk'||a[2]==='deb'?'running in its own sandbox on Ultima OS.':'installed from Flathub and running on Ultima OS.'}</p></div>`}
 function launch(n){if(n==='Google Chrome')return openApp('browser');const id='app:'+n;if(!APPS[id]){const a=STORE.find(s=>s[0]===n)||[n,'','exe'];APPS[id]={name:n,w:a[4]==='code'?720:640,h:a[4]==='code'?440:420,dock:false,icon:a[2],render:()=>appBody(n)}}return openApp(id)}
 const SETTINGS={
  Appearance:()=>`<h2>Appearance</h2>
@@ -802,11 +802,154 @@ setInterval(tick,15000);
 new MutationObserver(apply).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',apply);
 
+// ---------- signature features: Time Travel, Spaces, Search, Run anything, Coach, Handoff ----------
+Object.assign(G,{
+ timetravel:['#7b61ff','#2bc4c4','<circle cx="20" cy="20" r="10" fill="none" stroke="#fff" stroke-width="2.6"/><path d="M20 14v6l4 3" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M8 13l2 5 5-2" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'],
+ spaces:['#2dd4bf','#a3e635','<rect x="9" y="11" width="10" height="8" rx="2" fill="#fff"/><rect x="21" y="11" width="10" height="8" rx="2" fill="#fff" opacity=".75"/><rect x="9" y="21" width="22" height="8" rx="2" fill="#fff" opacity=".9"/>'],
+ coach:['#22c55e','#0e9f6e','<rect x="10" y="14" width="18" height="12" rx="3" fill="none" stroke="#fff" stroke-width="2.4"/><path d="M30 18v4" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M18 16l-3 5h4l-2 4" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>'],
+ handoff:['#d946ef','#7c3aed','<rect x="9" y="11" width="10" height="18" rx="2.5" fill="#fff"/><rect x="23" y="15" width="9" height="11" rx="1.5" fill="#fff" opacity=".8"/><path d="M19 20h4" stroke="#fff" stroke-width="2" stroke-dasharray="1.5 1.5"/>'],
+ apk:['#3ddc84','#14a35c','<path d="M13 24v-6a7 7 0 0 1 14 0v6z" fill="#fff"/><circle cx="17" cy="18.5" r="1.2" fill="#14a35c"/><circle cx="23" cy="18.5" r="1.2" fill="#14a35c"/><path d="M15 12l2 3M25 12l-2 3" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>'],
+ deb:['#f2f4f8','#d9dee8','<circle cx="20" cy="20" r="7" fill="none" stroke="#d70751" stroke-width="3" stroke-dasharray="30 8"/>']
+});
+FS.Downloads.push(['doc','Invoice_John_Kamau.pdf'],['apk','whatsapp.apk'],['deb','zoom_amd64.deb']);
+FS.Pictures.push(['img','Mombasa sunset.jpg'],['img','Fort Jesus.jpg'],['img','Nairobi office.jpg']);
+FS.Documents.push(['doc','Essay.docx']);
+const DAY=864e5,NOW=Date.now();
+const META={'Invoice_John_Kamau.pdf':{d:NOW-6*DAY,from:'John',why:'John in the name, downloaded last week'},'manual.pdf':{d:NOW-40*DAY},
+ 'Mombasa sunset.jpg':{d:NOW-120*DAY,place:'Mombasa',why:'taken in Mombasa'},'Fort Jesus.jpg':{d:NOW-119*DAY,place:'Mombasa',why:'taken 1 km from Mombasa'},
+ 'Nairobi office.jpg':{d:NOW-3*DAY,place:'Nairobi',why:'taken in Nairobi'},'beach.jpg':{d:NOW-300*DAY,place:'Diani'},'Budget 2027.xlsx':{d:NOW-5*DAY},'CV.docx':{d:NOW-60*DAY},'Essay.docx':{d:NOW-DAY/8}};
+DOCS['Essay.docx']='Why Ultima matters\n\nEvery computer should feel familiar on day one…\n(final draft, with the new conclusion)';
+const ESSAY=[['Now','Why Ultima matters\n\nEvery computer should feel familiar on day one…\n(final draft, with the new conclusion)'],
+ ['Today 10:00','Why Ultima matters\n\nEvery computer should feel familiar on day one…\n(conclusion half written)'],
+ ['Today 09:00','Why Ultima matters\n\nEvery computer should feel familiar…\n(second draft, before you deleted the introduction)'],
+ ['Yesterday 18:00','Why Ultima matters\n\nIntroduction: the three worlds of desktop computing.\n\nEvery computer should feel familiar…'],
+ ['Monday 14:00','Why Ultima matters (outline)\n\n1. Introduction\n2. Familiar\n3. Polished\n4. Open'],
+ ['2 Dec 2026 11:00','Untitled essay']];
+let ttPos=0;
+const SPACES={work:{name:'Work',icon:'💼',desc:'Office apps, email and calls. Only urgent notifications.',theme:'light',hue:0,dnd:true,apps:['LibreOffice'],power:'Balanced'},
+ gaming:{name:'Gaming',icon:'🎮',desc:'Steam and Discord, full performance, no notifications.',theme:'dark',hue:200,dnd:true,apps:['Steam','Discord'],power:'Performance'},
+ study:{name:'Study',icon:'📚',desc:'Browser and notes. Distractions closed, no notifications.',theme:'light',hue:90,dnd:true,apps:['Google Chrome'],power:'Power saver'}};
+let curSpace=null;
+const COACH={apps:[['Google Chrome (14 tabs)',38,'2.1 GB'],['Steam (in the background)',9,'640 MB'],['Discord',4,'410 MB'],['Ultima desktop',3,'380 MB']],
+ battery:41,hours:2.1,fixes:[{id:'steam',t:'Quit Steam',why:'it is running in the background and using 9% of the processor',gain:.6},
+ {id:'power',t:'Switch to power saver',why:'you are on battery at 41%',gain:.9},{id:'tabs',t:'Put 9 unused Chrome tabs to sleep',why:'they use 1.2 GB of memory',gain:.4},{id:'cache',t:'Clear 3.2 GB of old app caches',why:'the disk is 88% full',gain:0}]};
+const PHONE={paired:false,name:'Your phone',battery:76};
+
+Object.assign(APPS,{
+ timetravel:{name:'Time Travel',w:660,h:450,dock:false,render:w=>{const it=w.dataset.item||'essay';
+  const side=`<div class="side"><h4>Go back in time</h4>${[['essay','Essay.docx'],['docs','Documents folder'],['pc','Whole PC']].map(([k,n])=>`<button data-tt-item="${k}" class="${k===it?'sel':''}">${n}</button>`).join('')}<p class="muted" style="font-size:11.5px;padding:10px 4px">Ultima saves what changed every hour. Unchanged files take no extra space.</p></div>`;
+  if(it==='pc')return `<div class="split">${side}<div class="pad"><h2>The whole PC</h2><p class="muted">Go back to how the system was before an update. Your files and apps stay as they are.</p>
+   ${[['Ultima OS 2026.12.09','Today, current'],['Ultima OS 2026.12.02','Last week']].map(([v,d],i)=>`<div class="row"><div style="flex:1"><b>${v}</b><div class="muted">${d}</div></div>${i?'<button class="btn" data-tt-sys>Go back to this</button>':'<span class="muted">Running now</span>'}</div>`).join('')}</div></div>`;
+  const vs=it==='essay'?ESSAY:[['Now','Documents: 6 files'],['Today 09:00','Documents: 6 files (before Essay.docx changed)'],['Yesterday 18:00','Documents: 5 files, Budget 2027.xlsx not yet added'],['Monday 14:00','Documents: 4 files']];
+  const p=Math.min(ttPos,vs.length-1),[when,text]=vs[p];
+  return `<div class="split">${side}<div class="pad" style="display:flex;flex-direction:column;gap:12px;height:100%;box-sizing:border-box">
+   <div><h2 style="margin:0">${it==='essay'?'Essay.docx':'Documents'}</h2><p class="muted" style="margin:4px 0 0">Drag the timeline to see it at any moment.</p></div>
+   <div class="tt-line"><input type="range" min="0" max="${vs.length-1}" value="${vs.length-1-p}" data-tt-slide aria-label="Timeline"><div class="tt-marks"><span>${esc(vs[vs.length-1][0])}</span><span>Now</span></div></div>
+   <div class="tt-card"><div class="muted" style="font-size:12px;margin-bottom:6px">${p?esc(when):'Now (current version)'}</div><pre style="white-space:pre-wrap;margin:0;font:13px/1.5 inherit">${esc(text)}</pre></div>
+   <div style="display:flex;gap:8px;justify-content:flex-end">${p?`<button class="btn ghost" data-tt-copy>Keep both</button><button class="btn" data-tt-restore>Restore this version</button>`:'<span class="muted">Move the slider to the left to go back.</span>'}</div></div></div>`}},
+ spaces:{name:'Spaces',w:640,h:400,dock:false,render:()=>`<div class="pad"><h2>Spaces</h2><p class="muted">One click sets up the PC for what you are doing: apps, wallpaper, look, notifications and power.</p>
+  <div class="cards">${Object.entries(SPACES).map(([k,s])=>`<div class="card${curSpace===k?' on-space':''}"><div style="font-size:26px">${s.icon}</div><b>${s.name}</b><p class="muted" style="min-height:48px">${esc(s.desc)}</p><p class="muted" style="font-size:11.5px">Opens ${esc(s.apps.join(', '))} · ${s.power}</p><button class="btn${curSpace===k?' ghost':''}" data-space="${k}">${curSpace===k?'You are here':'Switch'}</button></div>`).join('')}</div>
+  ${curSpace?'<button class="btn ghost" data-space="off">Leave focus mode</button>':''}</div>`},
+ coach:{name:'Coach',w:600,h:470,dock:false,render:()=>{const left=COACH.fixes.filter(f=>!f.done);
+  return `<div class="pad"><h2>Battery and speed coach</h2>
+  <div class="row"><div style="flex:1"><b>Battery ${COACH.battery}%</b><div class="muted">About ${COACH.hours.toFixed(1)} hours left · battery health 92%</div></div><div class="meter"><i style="width:${COACH.battery}%"></i></div></div>
+  <h4 style="margin:14px 0 4px">Using the most right now</h4>${COACH.apps.map(([n,c,m])=>`<div class="row" style="padding:6px 0"><span style="flex:1">${esc(n)}</span><span class="muted" style="width:70px">${m}</span><div class="meter sm"><i style="width:${c*2}%"></i></div><span style="width:40px;text-align:right">${c}%</span></div>`).join('')}
+  <h4 style="margin:14px 0 4px">${left.length?'Suggested fixes':'All fixed'}</h4>${left.length?left.map(f=>`<div class="row"><div style="flex:1"><b>${esc(f.t)}</b><div class="muted">${esc(f.why)}${f.gain?` · about +${Math.round(f.gain*60)} min of battery`:''}</div></div><button class="btn" data-fix="${f.id}">Fix</button></div>`).join('')+'<p style="margin-top:12px"><button class="btn" data-fix="all">Fix all</button></p>':'<p class="muted">Nothing is slowing the PC down. Nice.</p>'}</div>`}},
+ handoff:{name:'Handoff',w:560,h:430,dock:false,render:()=>PHONE.paired?`<div class="pad"><h2>Handoff</h2>
+  <div class="row"><div style="font-size:30px">📱</div><div style="flex:1"><b>${PHONE.name}</b><div class="muted">Connected over Wi-Fi · battery ${PHONE.battery}%</div></div><button class="btn ghost" data-ho="ring">Ring it</button></div>
+  <h4 style="margin:14px 0 4px">Continue on your phone</h4>
+  <div class="row"><span style="flex:1">Send a file (manual.pdf)</span><button class="btn" data-ho="file">Send</button></div>
+  <div class="row"><span style="flex:1">Send what you copied</span><button class="btn" data-ho="clip">Send</button></div>
+  <h4 style="margin:14px 0 4px">Continue on this PC</h4>
+  <div class="row"><span style="flex:1">The article open on your phone</span><button class="btn" data-ho="tab">Open here</button></div>
+  <div class="row"><span style="flex:1">The song playing on your phone</span><button class="btn" data-ho="song">Play here</button></div>
+  <p class="muted" style="font-size:12px">On the phone: tap Share › KDE Connect › this PC. Links open here, files go to Downloads, and the clipboard is shared.</p></div>`
+  :`<div class="pad" style="text-align:center;display:grid;place-items:center;align-content:center;height:100%;gap:10px"><div style="font-size:46px">📱 ⇄ 💻</div><h2>Connect your phone</h2><p class="muted" style="max-width:380px">Install the free KDE Connect app on Android or iPhone, join the same Wi-Fi, and tap this PC. Then send tabs, files, songs and the clipboard both ways.</p><button class="btn" data-ho="pair">Pair a phone</button></div>`}
+});
+const sty=document.createElement('style');sty.textContent=`.tt-line input{width:100%;accent-color:var(--accent)}.tt-marks{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted)}
+.tt-card{flex:1;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--side)}
+.meter{width:140px;height:10px;border-radius:6px;background:var(--line);overflow:hidden}.meter.sm{width:90px;height:7px}.meter i{display:block;height:100%;background:linear-gradient(90deg,#22c55e,#a3e635)}
+.card.on-space{outline:2px solid var(--accent)}
+#desk[data-space=gaming] .wall{filter:hue-rotate(200deg) saturate(1.3) brightness(.8)}#desk[data-space=study] .wall{filter:hue-rotate(90deg) saturate(.8)}
+.found{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:8px;cursor:pointer;width:100%;text-align:left}.found:hover{background:var(--side)}.found small{display:block;color:var(--muted)}`;
+document.head.appendChild(sty);
+
+function applySpace(k){
+ if(k==='off'){curSpace=null;delete desk.dataset.space;$('#cc [data-t=dnd]')?.classList.remove('on');toast('Focus mode off: notifications are back on.');if(open.spaces)paint(open.spaces);return}
+ const s=SPACES[k];curSpace=k;desk.dataset.space=k;setTheme(s.theme);if(s.dnd)$('#cc [data-t=dnd]')?.classList.add('on');
+ s.apps.forEach((a,i)=>setTimeout(()=>launch(a),250*i));if(k==='study'){['app:Discord','app:Steam'].forEach(id=>open[id]&&closeWin(open[id]))}
+ toast(`${s.name} space: ${s.theme} look, notifications paused, ${s.power.toLowerCase()} power, ${s.apps.join(' and ')} opened.`);if(open.spaces)paint(open.spaces)}
+function coachFix(id){const fs=id==='all'?COACH.fixes.filter(f=>!f.done):COACH.fixes.filter(f=>f.id===id&&!f.done);
+ fs.forEach(f=>{f.done=true;COACH.hours+=f.gain;if(f.id==='steam')COACH.apps=COACH.apps.filter(a=>!a[0].startsWith('Steam'));if(f.id==='tabs')COACH.apps[0]=['Google Chrome (5 tabs)',14,'0.9 GB']});
+ if(fs.length)toast(fs.length>1?`Applied ${fs.length} fixes. About ${COACH.hours.toFixed(1)} hours of battery left now.`:`${fs[0].t}: done.`);if(open.coach)paint(open.coach)}
+function handoff(a){const w=open.handoff;
+ if(a==='pair'){toast('Waiting for your phone… open KDE Connect on it and tap this PC.');setTimeout(()=>{PHONE.paired=true;if(open.handoff)paint(open.handoff);toast('Paired with your phone.')},1600);return}
+ if(a==='ring')toast('Your phone is ringing.');if(a==='file')toast('Sent manual.pdf to your phone.');if(a==='clip')toast('Sent your clipboard to your phone.');
+ if(a==='tab'){const b=openApp('browser');toast('Opened the article from your phone in Chrome.')}
+ if(a==='song'){launch('Spotify');toast('Picked up the song where your phone left off.')}}
+function runAnything(n){
+ const kind=/\.apk$/.test(n)?['Android','Waydroid, an Android sandbox']:/\.deb$/.test(n)?['Debian','a Debian container']:['Linux','a container'];
+ const base=n.replace(/[_-].*$|\.\w+$/,''),app={whatsapp:'WhatsApp',tiktok:'TikTok'}[base.toLowerCase()]||base.replace(/^\w/,c=>c.toUpperCase());
+ toast(`Installing ${app} (${kind[0]} app) in ${kind[1]}…`);
+ return new Promise(r=>setTimeout(()=>{if(!STORE.some(s=>s[0]===app))STORE.push([app,`${kind[0]} app, sandboxed`,/\.apk$/.test(n)?'apk':'deb',true,'app']);else STORE.find(s=>s[0]===app)[3]=true;
+  toast(`${app} is installed and in your start menu.`);launch(app);r()},1500))}
+function smartFind(text){
+ const q=text.toLowerCase(),out=[],files=Object.entries(FS).flatMap(([d,l])=>l.filter(f=>f[0]!=='folder').map(([t,n])=>({t,n,d})));
+ const kinds=/\b(pdfs?)\b/.test(q)?/\.pdf$/:/\b(photos?|pictures?|pics?|images?)\b/.test(q)?/\.(jpe?g|png)$/:/\b(spreadsheets?|excel|budget)\b/.test(q)?/\.xlsx$/:/\b(docs?|documents?|essays?|cv)\b/.test(q)?/\.(docx|pdf|md|txt)$/:null;
+ const place=(q.match(/\b(?:from|in|at)\s+(mombasa|nairobi|diani|kisumu)\b/)||[])[1];let who=(text.match(/\b([A-Z][a-z]+)\s+(?:sent|shared)|\bfrom\s+([A-Z][a-z]+)/)||[]).slice(1).find(Boolean);if(who&&who.toLowerCase()===place)who=undefined;
+ const span=/last week/.test(q)?[NOW-13*DAY,NOW-DAY]:/this week|recent/.test(q)?[NOW-7*DAY,NOW]:/yesterday/.test(q)?[NOW-2*DAY,NOW-DAY]:null;
+ const und=[kinds?q.match(/\b(pdfs?|photos?|pictures?|images?|spreadsheets?|budget|docs?|documents?|essays?|cv)\b/)[0]:'files',place&&`taken near ${place[0].toUpperCase()+place.slice(1)}`,who&&`from ${who}`,span&&q.match(/last week|this week|recent|yesterday/)[0]].filter(Boolean);
+ for(const f of files){const m=META[f.n]||{};
+  if(kinds&&!kinds.test(f.n))continue;if(place&&m.place?.toLowerCase()!==place&&!(place==='mombasa'&&m.place==='Mombasa'))continue;if(place&&!m.place)continue;
+  if(who&&!(f.n.toLowerCase().includes(who.toLowerCase())||m.from===who))continue;if(span&&!(m.d>=span[0]&&m.d<=span[1]))continue;
+  const words=q.replace(/\b(find|show me|search for|look for|where is|where are|the|my|a|an|that|from|in|at|sent|last|this|week|photos?|pictures?|pdfs?|docs?|documents?)\b/g,' ').split(/\s+/).filter(w=>w.length>2&&w!==place&&w!==who?.toLowerCase()&&!/^(spreadsheets?|budget|excel|images?|pics?|recent|yesterday|essays?)$/.test(w));
+  if(!kinds&&!place&&!who&&words.length&&!words.every(w=>f.n.toLowerCase().includes(w)))continue;
+  out.push({...f,when:m.d?new Date(m.d).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):'',why:m.why||''})}
+ return {und:und.join(', '),out}}
+function ttRestore(copy){const w=open.timetravel,it=w?.dataset.item||'essay',p=ttPos;
+ if(it!=='essay'){toast('Documents is back to how it was. Your newer files were saved first.');ttPos=0;paint(w);return}
+ const [when,text]=ESSAY[p];
+ if(copy){const n=`Essay (${when}).docx`;FS.Documents.push(['doc',n]);DOCS[n]=text;toast(`Saved the ${when} version next to the current one.`)}
+ else{ESSAY.splice(1,0,['Just now (before you went back)',ESSAY[0][1]]);ESSAY[0]=['Now',text];DOCS['Essay.docx']=text;toast(`Essay.docx is back to how it was ${when.toLowerCase().startsWith('today')||when.toLowerCase().startsWith('yesterday')?when.toLowerCase():'on '+when}. The version you had is saved in the timeline.`)}
+ ttPos=0;paint(w)}
+desk.addEventListener('input',e=>{const s=e.target.closest('[data-tt-slide]');if(s){const w=s.closest('.win');const max=+s.max;ttPos=max-+s.value;const keep=s.value;paint(w);w.querySelector('[data-tt-slide]').focus()}});
+desk.addEventListener('click',e=>{const t=e.target;
+ const ti=t.closest('[data-tt-item]');if(ti){const w=ti.closest('.win');w.dataset.item=ti.dataset.ttItem;ttPos=0;paint(w);return}
+ if(t.closest('[data-tt-restore]'))return ttRestore(false);if(t.closest('[data-tt-copy]'))return ttRestore(true);
+ if(t.closest('[data-tt-sys]')){toast('Ultima will restart into last week\'s version. (In this preview, nothing restarts.)');return}
+ const sp=t.closest('[data-space]');if(sp){applySpace(sp.dataset.space);return}
+ const fx=t.closest('[data-fix]');if(fx){coachFix(fx.dataset.fix);return}
+ const ho=t.closest('[data-ho]');if(ho){handoff(ho.dataset.ho);return}
+ const fd=t.closest('[data-found]');if(fd){openFile(fd.dataset.found,fd.dataset.kind);return}},true);
+const _openFile=openFile;openFile=function(n,t){if(t==='apk'||t==='deb'||/\.(apk|deb|rpm|appimage)$/i.test(n))return runAnything(n);return _openFile(n,t)};
+const _plan=plan;plan=function(text){const steps=_plan(text),q=' '+text.toLowerCase()+' ',add=(label,run,risky)=>{if(!steps.some(s=>s.label===label))steps.push({label,run,risky})};
+ const sm=q.match(/\b(work|gaming|game|study|school)\s*(?:space|mode)\b|\b(?:switch to|go to|start|time for|time to)\s+(work|gaming|games|game|study|studying)\b/);
+ if(sm){const k={game:'gaming',games:'gaming',school:'study',studying:'study'}[sm[1]||sm[2]]||sm[1]||sm[2];add(`Switch to the ${SPACES[k].name} space`,()=>applySpace(k))}
+ if(/focus (mode )?off|leave focus/.test(q))add('Turn focus mode off',()=>applySpace('off'));
+ if(/\b(battery|draining|slow|sluggish|laggy|lag|speed (it )?up|faster|hot)\b/.test(q))add('Check what is draining the battery and slowing things down',()=>openApp('coach'));
+ if(/\b(send|share)\b.*\b(phone|mobile)\b/.test(q))add('Send it to your phone',()=>{if(!PHONE.paired){openApp('handoff');toast('Pair your phone first.')}else handoff('file')});
+ if(/continue|from my phone|on my phone/.test(q)&&!/send/.test(q))add('Open Handoff',()=>openApp('handoff'));
+ if(/go back in time|older versions?|earlier versions?|previous versions?|time travel|restore my|recover/.test(q))add('Open Time Travel for Essay.docx',()=>{const w=openApp('timetravel');w.dataset.item='essay';ttPos=1;paint(w)});
+ const fm=text.match(/(\S+\.(?:apk|deb|rpm|appimage))\b/i);if(fm)add(`Install ${fm[1]} in its own sandbox`,()=>runAnything(fm[1]),true);
+ if(/\b(find|where is|where are|search( for)?|look for|show me)\b/.test(q)&&!/versions?|in time|desktop/.test(q)){const res=smartFind(text.replace(/^.*?\b(find|where (?:is|are)|search(?: for)?|look for|show me)\s+/i,''));
+  add(`Search this PC for ${res.und}`,()=>{lastFind=res})}
+ return steps};
+let lastFind=null;
+const _answer=answer;answer=function(text){if(lastFind){const r=lastFind;lastFind=null;return r.out.length?`<p>Found ${r.out.length} (${esc(r.und)}), all on this PC:</p>${r.out.map(f=>`<button class="found" data-found="${esc(f.n)}" data-kind="${f.t}">${icon(f.t,30)}<span><b>${esc(f.n)}</b><small>${esc(f.d)}${f.when?' · '+f.when:''}${f.why?' · '+esc(f.why):''}</small></span></button>`).join('')}`:`<p>I looked for ${esc(r.und)} and found nothing.</p>`}
+ if(/what can you do|help|^hi|^hello|^hey/i.test(text))return '<p>I can change the look, open and arrange apps, install apps (Windows, Android and Linux), tidy folders, switch Spaces (Work, Gaming, Study), find files from a description like “photos from Mombasa”, bring back older versions of a file, check what is draining the battery, and send things to your phone.</p>';
+ return _answer(text)};
+// answer() runs before steps in ask(); re-run it after the steps so search results show
+const _ask=ask;ask=async function(text){const r=await _ask(text);if(lastFind){const html=answer('');bubble('a',html)}return r};
+SUGGEST.push('Find photos from Mombasa','Find the PDF John sent last week','Switch to gaming','Why is my battery draining?','Go back in time on my essay','Install whatsapp.apk');
+$('#pinned').innerHTML=['files','browser','terminal','store','windows','settings','spaces','timetravel','coach','handoff','welcome'].map(id=>`<button class="item" data-open="${id}">${icon(id,40)}<span>${APPS[id].name}</span></button>`).join('');
+APPWORDS.push(['timetravel','time travel|time machine'],['spaces','spaces'],['coach','coach'],['handoff','handoff|kde connect']);
+
 // ---------- start mid-use ----------
 apply();
 const f=openApp('files');f.dataset.dir='Downloads';paint(f);
 openApp('welcome');
 }
+
 </script>
 </body>
 </html>
