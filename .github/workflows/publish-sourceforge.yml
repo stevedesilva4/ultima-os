@@ -5,8 +5,8 @@ name: Publish installer to SourceForge
 # website's Download button can point at
 # https://sourceforge.net/projects/ultima-os/files/latest/download
 #
-# Needs the repository secret SF_SSH_KEY: the private SSH key whose public half
-# is saved in the SourceForge account (Account > SSH Settings).
+# Needs the repository secret SF_PASSWORD: the password of the SourceForge
+# account "ultimatumcorp" (SourceForge accepts it for SFTP/rsync uploads).
 on:
   workflow_run:
     workflows: ["Build installer ISO and VM image"]
@@ -54,18 +54,19 @@ jobs:
 
       - name: Upload to SourceForge
         env:
-          SF_SSH_KEY: ${{ secrets.SF_SSH_KEY }}
+          SSHPASS: ${{ secrets.SF_PASSWORD }}
         run: |
+          if [ -z "$SSHPASS" ]; then echo "Add the SF_PASSWORD secret first"; exit 1; fi
+          sudo apt-get install -y sshpass >/dev/null
           iso=$(find dl -name '*.iso' | head -n1)
           name="ultima-os-$(date -u +%Y-%m-%d).iso"
           mv "$iso" "$name"
           ls -lh "$name"
           sha256sum "$name" | tee "$name.sha256"
           mkdir -p ~/.ssh
-          printf '%s\n' "$SF_SSH_KEY" > ~/.ssh/sf && chmod 600 ~/.ssh/sf
           ssh-keyscan -t ed25519,rsa frs.sourceforge.net >> ~/.ssh/known_hosts 2>/dev/null
+          ssh_cmd="sshpass -e ssh -o PreferredAuthentications=password -o PubkeyAuthentication=no"
           # checksum first, ISO last, so the ISO is the newest file ("latest" download)
-          rsync -av -e "ssh -i ~/.ssh/sf" "$name.sha256" "${SF_USER}@frs.sourceforge.net:${SF_DIR}/"
-          rsync -av --partial -e "ssh -i ~/.ssh/sf" "$name" "${SF_USER}@frs.sourceforge.net:${SF_DIR}/"
-          rm -f ~/.ssh/sf
+          rsync -av -e "$ssh_cmd" "$name.sha256" "${SF_USER}@frs.sourceforge.net:${SF_DIR}/"
+          rsync -av --partial -e "$ssh_cmd" "$name" "${SF_USER}@frs.sourceforge.net:${SF_DIR}/"
           echo "Done: https://sourceforge.net/projects/ultima-os/files/$name/download"
