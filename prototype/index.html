@@ -165,7 +165,8 @@ h2{margin:0 0 6px;font-size:22px;line-height:1.15;letter-spacing:-.01em}
 .sw button.sel{outline:2px solid var(--ink);outline-offset:2px}
 label.set{display:block;font-weight:600;margin-top:6px}
 input[type=range]{width:min(320px,100%);accent-color:var(--accent)}
-.url{flex:1;height:30px;border-radius:15px;background:var(--hover);display:flex;align-items:center;padding:0 14px;font-size:13px;color:var(--ink2);white-space:nowrap;overflow:hidden}
+.url{flex:1;height:30px;border-radius:15px;background:var(--hover);border:0;outline:0;padding:0 14px;font-size:13px}
+.nav{display:flex;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line)}.nav .btn{min-height:30px}
 .start-page{display:grid;place-items:center;align-content:center;gap:18px;min-height:100%;padding:30px 16px;background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 14%,var(--win)),var(--win))}
 .start-page input{width:min(440px,100%);height:44px;border-radius:22px;border:1px solid var(--line);background:var(--win);padding:0 20px;font-size:16px}
 .tiles{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
@@ -254,6 +255,28 @@ textarea.np{width:100%;height:100%;border:0;resize:none;padding:10px 12px;font:1
 #as-q{flex:1;height:38px;border-radius:19px;border:1px solid var(--line);background:color-mix(in srgb,var(--win) 70%,transparent);padding:0 14px;outline:0}
 #as-q:focus{border-color:var(--accent)}
 #as-form .btn{width:38px;height:38px;padding:0;border-radius:50%;font-size:16px}
+#barmenu,#pwrmenu{width:220px;padding:6px}
+#barmenu{top:34px}
+#pwrmenu{bottom:74px;left:50%;transform:translateX(60px)}
+.familiar #pwrmenu{left:8px;bottom:56px;transform:none}
+#barmenu button,#pwrmenu button{display:block;width:100%;text-align:left;padding:6px 10px;border-radius:7px}
+#barmenu button:hover,#pwrmenu button:hover{background:var(--accent);color:#fff}
+#barmenu hr,#pwrmenu hr{border:0;border-top:1px solid var(--line);margin:4px 6px}
+#barmenu small{float:right;opacity:.6}
+#clock,#tclock{cursor:pointer}
+#tclock{height:40px;border-radius:6px}#tclock:hover{background:var(--hover)}
+#lockscr[hidden]{display:none}
+#lockscr{position:absolute;inset:0;z-index:1000;display:grid;place-items:center;background:inherit;color:#fff;cursor:pointer}
+#lockscr::before{content:"";position:absolute;inset:0;background:radial-gradient(90% 110% at 0% 0%,#2346be 0,transparent 62%),radial-gradient(80% 100% at 100% 22%,#5e2daf 0,transparent 60%),radial-gradient(80% 90% at 55% 115%,#137391 0,transparent 62%),#0e1226}
+#lockscr.off::before{background:#000}
+#lockscr.off .lk>*:not(#lkbtn){display:none}
+#lockscr.dim::before{opacity:.92}
+.lk{position:relative;display:grid;justify-items:center;gap:10px;text-align:center}
+#lktime{font-size:clamp(64px,12vw,120px);font-weight:600;letter-spacing:-.03em;line-height:1}
+#lkdate{font-size:20px;opacity:.85;margin-bottom:24px}
+.lk small{opacity:.7}
+.wifi-off #b-wifi,.wifi-off #t-wifi{opacity:.35}
+#desk{transition:filter .2s}
 @media(max-width:700px){.split{grid-template-columns:120px minmax(0,1fr)}.cards{grid-template-columns:1fr}#tsearch,.wx>span:last-child,#tclock{display:none}.ultima #taskbar{left:6px;right:6px}.rec{grid-template-columns:1fr}#appname~.m{display:none}}
 @media(max-width:520px){.ultima #taskbar{display:flex;justify-content:center}.ultima .tz.l,.ultima .tz.r,.familiar .tz.r{display:none}#ttasks .tb-btn{min-width:34px}.split{grid-template-columns:minmax(0,1fr)}.side{display:none}.layouts{grid-template-columns:1fr 1fr}#dock{gap:3px;padding:6px}.note{display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -264,16 +287,16 @@ textarea.np{width:100%;height:100%;border:0;resize:none;padding:10px 12px;font:1
   <header id="bar" class="glass lg">
     <button class="m" id="logo" aria-label="Ultima menu" aria-expanded="false"></button>
     <span class="m" id="appname">Files</span>
-    <span class="m">File</span><span class="m">Edit</span><span class="m">View</span><span class="m">Window</span><span class="m">Help</span>
+    <button class="m" data-menu="File" aria-haspopup="menu">File</button><button class="m" data-menu="Edit" aria-haspopup="menu">Edit</button><button class="m" data-menu="View" aria-haspopup="menu">View</button><button class="m" data-menu="Window" aria-haspopup="menu">Window</button><button class="m" data-menu="Help" aria-haspopup="menu">Help</button>
     <span class="sp"></span>
     <span class="tray">
       <button class="ic" id="b-ai" aria-label="Ultima Assistant (Ctrl+Shift+Space)"><span class="orb sm"></span></button>
       <button class="ic" id="b-search" aria-label="Search (Ctrl+Space)"></button>
-      <span class="ic" id="b-wifi" aria-label="Wi-Fi"></span>
-      <span class="ic" id="b-bat" aria-label="Battery"></span>
+      <button class="ic" id="b-wifi" aria-label="Wi-Fi"></button>
+      <button class="ic" id="b-bat" aria-label="Battery"></button>
       <button class="ic" id="b-cc" aria-label="Control center"></button>
     </span>
-    <span id="clock"></span>
+    <button id="clock" aria-label="Calendar"></button>
   </header>
   <div class="wall" aria-hidden="true"></div>
   <main id="wins"></main>
@@ -282,7 +305,7 @@ textarea.np{width:100%;height:100%;border:0;resize:none;padding:10px 12px;font:1
   <footer id="taskbar" class="glass lg">
     <div class="tz l"><button class="tb-btn wx" id="wxbtn" aria-label="Widgets"><span class="sun"></span><span><b>24°</b><small>Sunny</small></span></button></div>
     <div class="tz c"><button class="tb-btn" id="startbtn" aria-label="Start"></button><button class="tb-btn" id="aibtn" aria-label="Ultima Assistant (Ctrl+Shift+Space)" title="Ultima Assistant"><span class="orb"></span></button><input id="tsearch" placeholder="Search" aria-label="Search"><span id="ttasks" style="display:flex;gap:2px"></span></div>
-    <div class="tz r"><span class="tb-btn" id="t-wifi"></span><span class="tb-btn" id="t-bat"></span><span id="tclock"></span><button class="tb-btn" id="t-cc" aria-label="Quick settings"></button></div>
+    <div class="tz r"><button class="tb-btn" id="t-wifi" aria-label="Wi-Fi"></button><button class="tb-btn" id="t-bat" aria-label="Battery"></button><button id="tclock" aria-label="Calendar"></button><button class="tb-btn" id="t-cc" aria-label="Quick settings"></button></div>
   </footer>
   <div id="appmenu" class="pop lg" role="menu">
     <button data-act="about">About this computer</button>
@@ -304,7 +327,7 @@ textarea.np{width:100%;height:100%;border:0;resize:none;padding:10px 12px;font:1
     <div class="grid" id="pinned"></div>
     <b>Recommended</b>
     <div class="rec" id="rec"></div>
-    <div class="foot"><span><b>ultima</b> <span class="muted">· local account</span></span><button class="btn ghost" data-open="settings">Settings</button></div>
+    <div class="foot"><span><b>ultima</b> <span class="muted">· local account</span></span><span style="display:flex;gap:6px"><button class="btn ghost" data-open="settings">Settings</button><button class="btn ghost" id="pwrbtn" aria-label="Power" aria-haspopup="menu">⏻</button></span></div>
   </div>
   <div id="cc" class="pop lg" role="dialog" aria-label="Control center">
     <div class="tgl">
@@ -331,7 +354,10 @@ textarea.np{width:100%;height:100%;border:0;resize:none;padding:10px 12px;font:1
     <div class="chips" id="as-chips"></div>
     <form id="as-form"><input id="as-q" placeholder="Ask Ultima to do something" autocomplete="off" aria-label="Ask Ultima Assistant"><button class="btn" aria-label="Send">↑</button></form>
   </div>
+  <div id="barmenu" class="pop lg" role="menu"></div>
+  <div id="pwrmenu" class="pop lg" role="menu"><button data-act="lock">Lock</button><button data-act="sleep">Sleep</button><button data-act="signout">Sign out</button><hr><button data-act="restart">Restart</button><button data-act="shutdown">Shut down</button></div>
   <div id="toast" class="lg" role="status"></div>
+  <div id="lockscr" hidden><div class="lk"><div id="lktime"></div><div id="lkdate"></div><button class="btn" id="lkbtn">Unlock</button><small>Click, or press Enter. The real OS asks for your password.</small></div></div>
 </div>
 <script>
 {
@@ -359,6 +385,11 @@ const G={
  folder:['#6ea1ff','#4f8dfb','<path d="M8 13h9l3 3h12v14H8z" fill="#fff" opacity=".35"/>'],
  doc:['#ffffff','#e9edf5','<path d="M13 14h14M13 19h14M13 24h9" stroke="#9aa3b8" stroke-width="2" stroke-linecap="round"/>'],
  exe:['#e9f7f4','#c9ece5','<path d="M12 13h7v7h-7zM21 13h7v7h-7zM12 22h7v7h-7zM21 22h7v7h-7z" fill="#12a594"/>'],
+ code:['#2a8cf0','#1559c2','<path d="M16 13l-7 7 7 7M24 13l7 7-7 7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'],
+ media:['#ff7a59','#e0383e','<path d="M16 12v16l13-8z" fill="#fff"/>'],
+ chat:['#6b7bff','#4453d6','<path d="M10 13h20v12H18l-6 5v-5h-2z" fill="#fff"/>'],
+ game:['#2f3545','#141821','<rect x="9" y="15" width="22" height="12" rx="6" fill="#fff"/><path d="M14 19v4M12 21h4" stroke="#141821" stroke-width="2"/><circle cx="25" cy="20" r="1.5" fill="#141821"/><circle cx="27.5" cy="23" r="1.5" fill="#141821"/>'],
+ lock:['#3a78f0','#1f4fc0','<rect x="12" y="18" width="16" height="12" rx="3" fill="#fff"/><path d="M15 18v-3a5 5 0 0 1 10 0v3" fill="none" stroke="#fff" stroke-width="2.6"/>'],
  ai:['#7b8cff','#c06cf0','<path d="M20 9l2.6 7.4L30 19l-7.4 2.6L20 29l-2.6-7.4L10 19l7.4-2.6z" fill="#fff"/><circle cx="29" cy="11" r="2" fill="#fff" opacity=".8"/>'],
  img:['#ffe1c2','#ffc08a','<circle cx="15" cy="15" r="3" fill="#f2572c"/><path d="M9 29l8-9 5 5 4-4 6 8z" fill="#f76b15"/>']
 };
@@ -383,13 +414,19 @@ const FS={
  Documents:[['doc','Ultima vision.md'],['doc','Budget 2027.xlsx'],['doc','CV.docx'],['doc','Milestones.md']],
  Downloads:[['exe','npp.8.7.Installer.exe'],['exe','7z2409-x64.exe'],['img','wallpaper-draft.png'],['doc','manual.pdf']],
  Pictures:[['img','dock-sketch.png'],['img','top-bar.png'],['img','beach.jpg']],
- 'Windows (C:)':[['folder','Program Files'],['folder','users'],['folder','windows']]
+ 'Windows (C:)':[['folder','Program Files'],['folder','users'],['folder','windows']],
+ Trash:[['doc','old-notes.txt'],['img','blurry.jpg']]
 };
 const STORE=[
- ['Firefox','Web browser','browser',true],['LibreOffice','Opens Word, Excel and PowerPoint files','doc',true],
- ['Bottles','Run Windows apps','windows',true],['VLC','Plays almost any video or audio','img',false],
- ['GIMP','Image editor','img',false],['Steam','Games, with Proton for Windows titles','exe',false],
- ['Visual Studio Code','Code editor','terminal',false],['Krita','Digital painting','img',false]
+ ['Google Chrome','Web browser, the default','browser',true,'web'],['Firefox','Web browser','browser',true,'web'],
+ ['LibreOffice','Opens Word, Excel and PowerPoint files','doc',true,'doc'],['ONLYOFFICE','Office suite that looks like Microsoft Office','doc',true,'doc'],
+ ['Visual Studio Code','Code editor','code',true,'code'],['PyCharm','Python IDE','code',true,'code'],['IntelliJ IDEA','Java and Kotlin IDE','code',true,'code'],
+ ['Android Studio','Build Android apps','code',true,'code'],['GitHub Desktop','Git without the command line','code',true,'code'],['Postman','Test APIs','code',true,'code'],
+ ['Bottles','Run Windows apps','windows',true,'app'],['VLC','Plays almost any video or audio','media',true,'media'],['Spotify','Music','media',true,'media'],
+ ['GIMP','Photo editor','img',true,'app'],['Blender','3D modelling and animation','img',true,'app'],['OBS Studio','Record and stream your screen','media',true,'app'],
+ ['Discord','Chat and voice','chat',true,'app'],['Zoom','Video meetings','chat',true,'app'],['Steam','Games, with Proton for Windows titles','game',true,'app'],
+ ['Zed','Fast code editor','code',false,'code'],['Godot','Game engine','game',false,'app'],['Darktable','Photo workflow','img',false,'app'],
+ ['Prism Launcher','Minecraft launcher','game',false,'app'],['Signal','Private messenger','chat',false,'app'],['Kodi','Media centre','media',false,'media']
 ];
 const WAPPS=[['IrfanView','Image viewer','Ready'],['7-Zip','Archive manager','Ready'],['Notepad++','Text and code editor','Not installed']];
 
@@ -405,12 +442,15 @@ const APPS={
   <p class="muted">Windows apps install with a double-click, and everything can be scripted from the <button class="btn ghost" data-open="terminal" style="min-height:26px;padding:0 10px">Terminal</button></p>
   <p class="muted">Or press the glowing orb on the taskbar and ask Ultima Assistant, for example “tidy my Downloads and make it dark”.</p>
   <p class="muted">Try Ctrl+Space to search, drag a window by its title bar, or open Downloads in Files and double-click an .exe.</p></div>`},
- files:{name:'Files',w:640,h:400,render:w=>{const cur=w.dataset.dir||'Home';return `<div class="split"><div class="side"><h4>Places</h4>${Object.keys(FS).map(k=>`<button data-dir="${esc(k)}" class="${k===cur?'sel':''}">${esc(k)}</button>`).join('')}</div><div><div class="grid">${FS[cur].map(([t,n])=>`<button class="item" data-file="${esc(n)}" data-kind="${t}">${icon(t,44)}<span>${esc(n)}</span></button>`).join('')}</div></div></div>`}},
- browser:{name:'Browser',w:680,h:440,render:()=>`<div style="display:flex;flex-direction:column;height:100%"><div style="display:flex;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line)"><span class="url">ultima://start</span></div><div class="start-page" style="flex:1"><h2>Search the web</h2><input aria-label="Search the web" placeholder="Type a search or address"><div class="tiles"><div><b style="background:#e5484d">Y</b>Videos</div><div><b style="background:#3a78f0">M</b>Mail</div><div><b style="background:#12a594">D</b>Docs</div><div><b style="background:#8b5cf6">N</b>News</div></div></div></div>`},
+ files:{name:'Files',w:640,h:400,render:w=>{const cur=w.dataset.dir||'Home';return `<div class="split"><div class="side"><h4>Places</h4>${Object.keys(FS).map(k=>`<button data-dir="${esc(k)}" class="${k===cur?'sel':''}">${esc(k)}</button>`).join('')}</div><div>${cur==='Trash'?`<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px 0"><span class="muted">${FS.Trash.length} item${FS.Trash.length===1?'':'s'}</span><button class="btn ghost" data-act="empty" ${FS.Trash.length?'':'disabled'}>Empty trash</button></div>`:''}<div class="grid">${FS[cur].length?'':'<p class="muted" style="grid-column:1/-1">This folder is empty.</p>'}${FS[cur].map(([t,n])=>`<button class="item" data-file="${esc(n)}" data-kind="${t}">${icon(t,44)}<span>${esc(n)}</span></button>`).join('')}</div></div></div>`}},
+ browser:{name:'Google Chrome',w:700,h:460,render:()=>`<div style="display:flex;flex-direction:column;height:100%"><form class="nav" data-go><input class="url" name="u" aria-label="Address" placeholder="Search Google or type a web address"><button class="btn ghost">Go</button></form><div class="start-page" style="flex:1"><h2>Search the web</h2><form data-go style="display:contents"><input name="u" aria-label="Search the web" placeholder="Type a search or address and press Enter"></form><div class="tiles">${[['Y','YouTube','#e5484d','https://www.youtube.com'],['M','Gmail','#3a78f0','https://mail.google.com'],['D','Docs','#12a594','https://docs.google.com'],['N','News','#8b5cf6','https://news.google.com'],['G','GitHub','#24292f','https://github.com']].map(([l,n,c,u])=>`<a href="${u}" target="_blank" rel="noopener" style="color:inherit;text-decoration:none"><div><b style="background:${c}">${l}</b>${n}</div></a>`).join('')}</div><p class="muted" style="font-size:12px;margin:0">Pages open in a new tab of your own browser.</p></div></div>`},
  terminal:{name:'Terminal',w:620,h:380,render:()=>`<div class="term"><pre class="out"></pre><div class="in"><span class="p">ultima@ultima:~$</span><input aria-label="Terminal input" spellcheck="false" autocomplete="off"></div></div>`,init:initTerm},
- store:{name:'App Store',w:600,h:440,render:()=>`<div class="pad"><h2>App Store</h2><p class="muted">Apps from Flathub, sandboxed and updated for you.</p>${STORE.map(([n,d,ic,inst],i)=>`<div class="row">${icon(ic,40)}<div class="grow"><b>${esc(n)}</b><small>${esc(d)}</small><div class="bar" hidden><i></i></div></div><button class="btn${inst?' ghost':''}" data-inst="${i}" ${inst?'disabled':''}>${inst?'Installed':'Install'}</button></div>`).join('')}</div>`},
+ store:{name:'App Store',w:600,h:440,render:()=>`<div class="pad"><h2>App Store</h2><p class="muted">Apps from Flathub, sandboxed and updated for you.</p>${STORE.map(([n,d,ic,inst],i)=>`<div class="row">${icon(ic,40)}<div class="grow"><b>${esc(n)}</b><small>${esc(d)}</small><div class="bar" hidden><i></i></div></div><button class="btn${inst?' ghost':''}" ${inst?`data-launch="${esc(n)}"`:`data-inst="${i}"`}>${inst?'Open':'Install'}</button></div>`).join('')}</div>`},
  settings:{name:'Settings',w:640,h:470,render:w=>{const sec=w.dataset.sec||'Appearance';return `<div class="split"><div class="side"><h4>System</h4>${['Appearance','Assistant','Shortcuts','About'].map(k=>`<button data-sec="${k}" class="${k===sec?'sel':''}">${k}</button>`).join('')}</div><div class="pad">${SETTINGS[sec]()}</div></div>`}},
  windows:{name:'Windows Apps',w:560,h:380,render:()=>`<div class="pad"><h2>Windows apps</h2><p class="muted">Each app runs in its own Wine bottle. Double-click any .exe in Files to install it here.</p>${WAPPS.map(([n,d,st],i)=>`<div class="row">${icon('exe',40)}<div class="grow"><b>${esc(n)}</b><small>${esc(d)} · ${esc(st)}</small><div class="bar" hidden><i></i></div></div><button class="btn${st==='Ready'?'':' ghost'}" data-wrun="${i}">${st==='Ready'?'Run':'Install'}</button></div>`).join('')}</div>`},
+ viewer:{name:'Image Viewer',w:520,h:400,dock:false,icon:'img',render:w=>`<div style="height:100%;display:grid;grid-template-rows:1fr auto;background:#11131c"><div style="margin:18px;border-radius:10px;background:${['linear-gradient(135deg,#7ea2ff,#bd94ff 55%,#78d8ec)','linear-gradient(160deg,#ffc46b,#f2572c)','linear-gradient(180deg,#78d8ec,#2346be)'][(w.dataset.file||'').length%3]}"></div><p style="margin:0 0 12px;text-align:center;color:#d9def0;font-size:13px">${esc(w.dataset.file||'')}</p></div>`},
+ editor:{name:'Text Editor',w:560,h:400,dock:false,icon:'doc',render:w=>`<textarea class="np" aria-label="Text editor">${esc(DOCS[w.dataset.file]||('# '+(w.dataset.file||'Untitled')+'\n\nStart typing. This file lives in your Documents folder.'))}</textarea>`},
+ generic:{name:'App',w:640,h:420,dock:false,render:w=>appBody(w.dataset.name)},
  notepad:{name:'Notepad++ (Windows app)',w:520,h:340,dock:false,icon:'exe',render:()=>`<textarea class="np" aria-label="Notepad++ text">// Running on Ultima OS through Wine.
 // This Windows app opened like any other window.
 
@@ -418,6 +458,15 @@ int main() {
     return 0;
 }</textarea>`}
 };
+const DOCS={'notes.txt':'Shopping: milk, coffee, batteries\nCall the bank on Friday','Ultima vision.md':'# Ultima vision\n\nFamiliar like Windows, polished like macOS, open like Linux.\nLiquid glass everywhere, and an assistant that does the boring parts.','Milestones.md':'# Milestones\n\n- [x] Web prototype\n- [x] Bootable image\n- [x] Liquid glass + assistant\n- [ ] Ultima shell in QML'};
+const CODE=`<span style="color:#c792ea">import</span> requests\n\n<span style="color:#c792ea">def</span> <span style="color:#82aaff">weather</span>(city):\n    r = requests.get(<span style="color:#c3e88d">f"https://wttr.in/{city}?format=3"</span>)\n    <span style="color:#c792ea">return</span> r.text\n\n<span style="color:#c792ea">print</span>(weather(<span style="color:#c3e88d">"Nairobi"</span>))`;
+function appBody(n){const a=STORE.find(s=>s[0]===n)||[n,'','exe',true,'app'];const k=a[4];
+ if(k==='code')return `<div style="display:grid;grid-template-columns:160px minmax(0,1fr);height:100%;background:#1b1e2b;color:#d6deeb;font:12.5px/1.6 'JetBrains Mono',monospace"><div style="background:#151826;padding:10px;color:#8a93b2">EXPLORER<br>▾ my-project<br>&nbsp;&nbsp;main.py<br>&nbsp;&nbsp;README.md<br>&nbsp;&nbsp;requirements.txt</div><div style="padding:12px 16px;overflow:auto"><div style="color:#8a93b2;margin-bottom:8px">main.py · ${esc(n)}</div><pre style="margin:0;font:inherit">${CODE}</pre><div style="margin-top:14px;border-top:1px solid #2a2f45;padding-top:8px;color:#7ee2a8">$ python main.py<br>Nairobi: ⛅ +24°C</div></div></div>`;
+ if(k==='media')return `<div style="height:100%;display:grid;place-items:center;align-content:center;gap:14px;background:linear-gradient(160deg,#2b1d3f,#11131c);color:#fff"><div style="width:120px;height:120px;border-radius:18px;background:linear-gradient(135deg,#ff7a59,#8b5cf6)"></div><b>Now playing: Sample track</b><div style="display:flex;gap:18px;font-size:20px"><button aria-label="Previous">⏮</button><button aria-label="Play or pause" data-pp>⏸</button><button aria-label="Next">⏭</button></div></div>`;
+ if(k==='web')return APPS.browser.render();
+ if(k==='doc')return `<textarea class="np" aria-label="${esc(n)} document">${esc(n)}: new document\n\nType here. Files save as .docx, .xlsx and .pptx so they open in Microsoft Office too.</textarea>`;
+ return `<div class="pad" style="display:grid;place-items:center;align-content:center;height:100%;gap:10px;text-align:center">${icon(a[2],72)}<h2>${esc(n)}</h2><p class="muted">${esc(a[1]||'App')} · installed from Flathub and running on Ultima OS.</p></div>`}
+function launch(n){if(n==='Google Chrome')return openApp('browser');const id='app:'+n;if(!APPS[id]){const a=STORE.find(s=>s[0]===n)||[n,'','exe'];APPS[id]={name:n,w:a[4]==='code'?720:640,h:a[4]==='code'?440:420,dock:false,icon:a[2],render:()=>appBody(n)}}return openApp(id)}
 const SETTINGS={
  Appearance:()=>`<h2>Appearance</h2>
   <label class="set">Layout</label>
@@ -490,6 +539,7 @@ function results(q){
  const all=[...Object.keys(APPS).filter(k=>APPS[k].dock!==false||k==='welcome').map(k=>({t:APPS[k].name,k:'Application',ic:k,go:()=>openApp(k)})),
   {t:'Switch to Ultima layout',k:'Action',ic:'settings',go:()=>setMode('ultima')},{t:'Switch to Familiar layout',k:'Action',ic:'settings',go:()=>setMode('familiar')},{t:'Switch to Polished layout',k:'Action',ic:'settings',go:()=>setMode('polished')},
   {t:'Dark mode',k:'Action',ic:'settings',go:()=>setTheme('dark')},{t:'Light mode',k:'Action',ic:'settings',go:()=>setTheme('light')},
+  ...STORE.filter(a=>a[3]&&a[0]!=='Google Chrome').map(a=>({t:a[0],k:'Application',ic:a[2],go:()=>launch(a[0])})),
   ...Object.entries(FS).flatMap(([d,l])=>l.filter(f=>f[0]!=='folder').map(([t,n])=>({t:n,k:d,ic:t,go:()=>openFile(n,t)})))];
  if(!q)return all.slice(0,7);
  const r=all.filter(r=>r.t.toLowerCase().includes(q)).slice(0,7);
@@ -531,7 +581,7 @@ function initTerm(w){
 
 // ---------- actions ----------
 function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),2600)}
-function closePops(){$$('.pop').forEach(p=>p.classList.remove('open'));$('#logo').setAttribute('aria-expanded','false');$('#startbtn').classList.remove('open');$('#aibtn').classList.remove('open')}
+function closePops(){$$('.pop').forEach(p=>p.classList.remove('open'));$('#logo').setAttribute('aria-expanded','false');$('#startbtn').classList.remove('open');$('#aibtn').classList.remove('open');$$('[data-menu]').forEach(b=>b.removeAttribute('aria-expanded'))}
 function setMode(m){S.mode=m;save();apply();closePops();toast({ultima:'Ultima layout: centered taskbar and start menu.',familiar:'Familiar layout: classic taskbar.',polished:'Polished layout: top bar and dock.'}[m])}
 function setTheme(t){S.theme=t;save();apply()}
 function apply(){
@@ -549,12 +599,14 @@ function apply(){
  syncDock();tick()}
 function openFile(n,t){
  if(t==='exe'){const w=openApp('windows');setTimeout(()=>installExe(n),250);return}
- if(t==='img')return toast(`${n} opened in Image Viewer.`);
- toast(`${n} opened in ${/\.(xlsx|docx)$/.test(n)?'LibreOffice':'Text Editor'}.`)}
+ if(t==='img'){const w=openApp('viewer');w.dataset.file=n;paint(w);w.querySelector('.title').textContent=n+' · Image Viewer';return}
+ if(/\.(xlsx|docx|pptx|pdf)$/.test(n))return launch(/\.pdf$/.test(n)?'Google Chrome':'LibreOffice');
+ const w=openApp('editor');if(w.dataset.file!==n){w.dataset.file=n;paint(w)}w.querySelector('.title').textContent=n+' · Text Editor'}
 function progress(row,done){const bar=row.querySelector('.bar'),i=bar.firstElementChild;bar.hidden=false;let p=0;const t=setInterval(()=>{p+=8+Math.random()*14;i.style.width=Math.min(p,100)+'%';if(p>=100){clearInterval(t);setTimeout(()=>{bar.hidden=true;done()},200)}},160)}
 function storeInstall(i){return new Promise(res=>{
  if(STORE[i][3])return res();const w=openApp('store');const b=w.querySelector(`[data-inst="${i}"]`);
- b.disabled=true;b.textContent='Installing';progress(b.closest('.row'),()=>{STORE[i][3]=true;b.textContent='Installed';b.classList.add('ghost');toast(`${STORE[i][0]} installed from Flathub.`);res()})})}
+ b.disabled=true;b.textContent='Installing';progress(b.closest('.row'),()=>{STORE[i][3]=true;paint(w);toast(`${STORE[i][0]} installed from Flathub. It is in your start menu.`);res()})})}
+const storeIdx=n=>STORE.findIndex(s=>s[0]===n);
 function installExe(n){
  const name=n.startsWith('npp')?'Notepad++':n.startsWith('7z')?'7-Zip':n;
  let i=WAPPS.findIndex(w=>w[0]===name);if(i<0){WAPPS.push([name,'Installed from Downloads','Not installed']);i=WAPPS.length-1}
@@ -568,7 +620,7 @@ desk.addEventListener('click',e=>{
  const k=t.closest('[data-task]');if(k){const id=k.dataset.task,w=open[id];if(w&&w.classList.contains('front')&&!w.classList.contains('minned'))w.classList.add('minned');else openApp(id);syncDock();return}
  const wb=t.closest('[data-w]');if(wb){const w=wb.closest('.win');({close:()=>closeWin(w),min:()=>{w.classList.add('minned');w.classList.remove('front');syncDock()},max:()=>w.classList.toggle('maxed')})[wb.dataset.w]();return}
  const act=t.closest('[data-act]');if(act){const a=act.dataset.act;closePops();
-  ({ultima:()=>setMode('ultima'),polished:()=>setMode('polished'),familiar:()=>setMode('familiar'),about:()=>{const w=openApp('settings');w.dataset.sec='About';paint(w)},settings:()=>openApp('settings'),store:()=>openApp('store'),lock:()=>toast('Lock screen is not part of this prototype yet.'),assist:()=>toggleAssist(true),trash:()=>toast('Trash is empty.')})[a]?.();return}
+  ({ultima:()=>setMode('ultima'),polished:()=>setMode('polished'),familiar:()=>setMode('familiar'),about:()=>{const w=openApp('settings');w.dataset.sec='About';paint(w)},settings:()=>openApp('settings'),store:()=>openApp('store'),lock:()=>power('lock'),assist:()=>toggleAssist(true),trash:()=>{const w=openApp('files');w.dataset.dir='Trash';paint(w)},empty:()=>{FS.Trash=[];if(open.files)paint(open.files);toast('Trash emptied.')},restart:()=>power('restart'),shutdown:()=>power('off'),sleep:()=>power('sleep'),signout:()=>power('lock')})[a]?.();return}
  const d=t.closest('[data-dir]');if(d){const w=d.closest('.win');w.dataset.dir=d.dataset.dir;paint(w);return}
  const s=t.closest('[data-sec]');if(s){const w=s.closest('.win');w.dataset.sec=s.dataset.sec;paint(w);return}
  const th=t.closest('[data-theme]');if(th){setTheme(th.dataset.theme);return}
@@ -576,13 +628,19 @@ desk.addEventListener('click',e=>{
  const ins=t.closest('[data-inst]');if(ins){storeInstall(+ins.dataset.inst);return}
  const gl=t.closest('[data-glass]');if(gl){S.glass=gl.dataset.glass;save();apply();return}
  const ai=t.closest('[data-ai]');if(ai){S.ai=ai.dataset.ai;save();apply();return}
+ const la=t.closest('[data-launch]');if(la){closePops();launch(la.dataset.launch);return}
+ const mi=t.closest('[data-mi]');if(mi){closePops();menuItem(mi.dataset.mi);return}
+ const pp=t.closest('[data-pp]');if(pp){pp.textContent=pp.textContent==='⏸'?'▶':'⏸';return}
  const sg=t.closest('[data-say]');if(sg){ask(sg.dataset.say);return}
  const cf=t.closest('[data-ok]');if(cf){cf.closest('.acts').dispatchEvent(new CustomEvent('answer',{detail:cf.dataset.ok==='1'}));return}
  const rf=t.closest('[data-recf]');if(rf){closePops();openFile(rf.dataset.recf,rf.dataset.kind);return}
  const wr=t.closest('[data-wrun]');if(wr){const i=+wr.dataset.wrun;if(WAPPS[i][2]==='Ready'){if(WAPPS[i][0]==='Notepad++')openApp('notepad');else toast(`${WAPPS[i][0]} opened through Wine.`)}else{wr.disabled=true;wr.textContent='Installing';progress(wr.closest('.row'),()=>{WAPPS[i][2]='Ready';paint(open.windows);toast(`${WAPPS[i][0]} is ready.`)})}return}
- const tg=t.closest('[data-t]');if(tg){if(tg.dataset.t==='dark'){setTheme(desk.classList.contains('dark')?'light':'dark')}else tg.classList.toggle('on');return}
+ const tg=t.closest('[data-t]');if(tg){const k=tg.dataset.t;if(k==='dark'){setTheme(desk.classList.contains('dark')?'light':'dark');return}tg.classList.toggle('on');const on=tg.classList.contains('on');
+  if(k==='wifi'){desk.classList.toggle('wifi-off',!on);toast(on?'Wi-Fi on. Connected to Home.':'Wi-Fi off.')}
+  if(k==='bt')toast(on?'Bluetooth on.':'Bluetooth off.');
+  if(k==='dnd'){S.dnd=on;toast(on?'Do not disturb is on. Only alarms get through.':'Do not disturb is off.')}return}
  const cm=t.closest('#ccseg [data-m]');if(cm){setMode(cm.dataset.m);return}
- if(!t.closest('.pop')&&!t.closest('#logo,#b-cc,#t-cc,#wxbtn,#b-search,#startbtn,#tsearch,#aibtn,#b-ai'))closePops()});
+ if(!t.closest('.pop')&&!t.closest('#logo,#b-cc,#t-cc,#wxbtn,#b-search,#startbtn,#tsearch,#aibtn,#b-ai,[data-menu],#b-wifi,#t-wifi,#b-bat,#t-bat,#clock,#tclock'))closePops()});
 function openItem(e){const f=e.target.closest('[data-file]');if(f){const k=f.dataset.kind;if(k==='folder'){const w=f.closest('.win');if(FS[f.dataset.file]){w.dataset.dir=f.dataset.file;paint(w)}}else openFile(f.dataset.file,k)}}
 desk.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest('[data-file]'))openItem(e)});
 desk.addEventListener('input',e=>{if(e.target.id==='docksz'){S.dock=+e.target.value;save();syncDock()}});
@@ -635,7 +693,7 @@ desk.addEventListener('pointermove',e=>{if(sheenF||S.glass!=='liquid')return;she
 const log=$('#as-log');
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const COLORS={blue:'#3a78f0',purple:'#8b5cf6',violet:'#8b5cf6',red:'#e5484d',orange:'#f76b15',green:'#12a594',teal:'#12a594',pink:'#d6409f'};
-const APPWORDS=[['files','files|file explorer|explorer'],['browser','browser|firefox|web'],['terminal','terminal|console|shell'],['store','app store|store'],['settings','settings'],['windows','windows apps'],['welcome','welcome']];
+const APPWORDS=[['files','files|file explorer|explorer'],['browser','browser|chrome|google chrome|web'],['terminal','terminal|console|shell'],['store','app store|store'],['settings','settings'],['windows','windows apps'],['welcome','welcome']];
 const SUGGEST=['Tidy my Downloads','Set up a coding workspace','Make it dark with a purple accent','Install VLC and GIMP','Focus mode','Put my windows side by side','Make it look like classic Windows','What can you do?'];
 function toggleAssist(force){const p=$('#assist');const on=force??!p.classList.contains('open');closePops();if(on){p.classList.add('open');$('#aibtn').classList.add('open');ctx();if(!log.children.length)greet();setTimeout(()=>{$('#as-q').focus();refract()},40)}}
 function ctx(){const n=$$('.win:not(.minned)').length;$('#as-ctx').textContent=`${S.ai==='local'?'Local AI on this PC':'Local AI, cloud for hard tasks'} · sees ${n} open window${n===1?'':'s'}`}
@@ -650,7 +708,7 @@ function plan(text){
  const q=' '+text.toLowerCase().replace(/[’']/g,'')+' ',steps=[],has=r=>r.test(q);
  const add=(label,run,risky)=>{if(!steps.some(s=>s.label===label))steps.push({label,run,risky})};
  const dark=()=>add('Switch to dark mode',()=>setTheme('dark'));
- if(has(/\b(coding|code|programming|developer|dev)\b/)&&has(/workspace|set ?up|setup|ready|environment/)){dark();add('Install Visual Studio Code from Flathub',()=>storeInstall(6),true);add('Open Terminal',()=>openApp('terminal'));add('Open Files',()=>openApp('files'));add('Put the windows side by side',tile)}
+ if(has(/\b(coding|code|programming|developer|dev)\b/)&&has(/workspace|set ?up|setup|ready|environment/)){dark();add('Open Visual Studio Code',()=>launch('Visual Studio Code'));add('Open Terminal',()=>openApp('terminal'));add('Open Files',()=>openApp('files'));add('Put the windows side by side',tile)}
  if(has(/focus|do not disturb|\bdnd\b|distraction/)){add('Turn on Do not disturb',()=>$('#cc [data-t=dnd]').classList.add('on'));add('Hide every window except the one in front',()=>{const f=$('.win.front');$$('.win').forEach(w=>{if(w!==f){w.classList.add('minned');w.classList.remove('front')}});syncDock()})}
  if(has(/\b(dark|night)\b/))dark();
  if(has(/\b(light|bright|day)\b (mode|theme)|\blight\b/)&&!has(/\bdark\b/))add('Switch to light mode',()=>setTheme('light'));
@@ -663,7 +721,7 @@ function plan(text){
  if(wantInstall)STORE.forEach(([n],i)=>{const k=n.toLowerCase(),alias={['visual studio code']:/vs ?code|visual studio code|code editor/}[k];if((alias||new RegExp('\\b'+k.replace(/[+]/g,'\\+')+'\\b')).test(q))add(STORE[i][3]?`${n} is already installed`:`Install ${n} from Flathub`,()=>storeInstall(i),!STORE[i][3])});
  if(has(/notepad|installer|\.exe|7.?zip/)&&(wantInstall||has(/run|set ?up/))){const f=has(/7.?zip/)?'7z2409-x64.exe':'npp.8.7.Installer.exe';add(`Install ${f.startsWith('7z')?'7-Zip':'Notepad++'} from Downloads in a Wine bottle`,()=>installExe(f),true)}
  if(has(/tidy|organi[sz]e|clean ?up|sort/)&&has(/download|files|folder|mess/))add('Move pictures to Pictures and documents to Documents',()=>{const m=tidy();toast(`Moved ${m.Pictures} picture${m.Pictures===1?'':'s'} and ${m.Documents} document${m.Documents===1?'':'s'} out of Downloads.`)},true);
- const op=has(/\b(open|launch|start|show|run)\b/);if(op)APPWORDS.forEach(([id,w])=>{if(new RegExp('\\b('+w+')\\b').test(q)&&!steps.some(s=>s.label.includes(APPS[id].name)))add(`Open ${APPS[id].name}`,()=>openApp(id))});
+ const op=has(/\b(open|launch|start|show|run)\b/);if(op)STORE.forEach(([n,,,inst])=>{const k=n.toLowerCase().replace(/^google /,'');if(inst&&k!=='chrome'&&new RegExp('\\b'+k+'\\b').test(q))add(`Open ${n}`,()=>launch(n))});if(op)APPWORDS.forEach(([id,w])=>{if(new RegExp('\\b('+w+')\\b').test(q)&&!steps.some(s=>s.label.includes(APPS[id].name)))add(`Open ${APPS[id].name}`,()=>openApp(id))});
  if(has(/side by side|tile|arrange|split screen|snap/))add('Put the windows side by side',tile);
  if(has(/show (the )?desktop|minimi[sz]e (all|every)|clear (my |the )?(desktop|screen)|hide (all|every)/))add('Minimise every window',()=>{$$('.win').forEach(w=>{w.classList.add('minned');w.classList.remove('front')});syncDock()});
  if(has(/close (all|every)/))add('Close every window',()=>$$('.win').forEach(closeWin));
@@ -700,6 +758,40 @@ $('#as-form').addEventListener('submit',e=>{e.preventDefault();const v=$('#as-q'
 $('#aibtn').addEventListener('click',()=>toggleAssist());$('#b-ai').addEventListener('click',()=>toggleAssist());
 $('.as-x').addEventListener('click',()=>closePops());
 
+
+// ---------- buttons that make the desktop feel real ----------
+const MENUS={
+ File:[['New Files window','files'],['New Terminal','terminal'],['Open Downloads','dl'],null,['Close window','close','Ctrl+Q']],
+ Edit:[['Undo','undo','Ctrl+Z'],['Copy','copy','Ctrl+C'],['Paste','paste','Ctrl+V'],null,['Select all','selall','Ctrl+A']],
+ View:[['Dark mode','dark'],['Light mode','light'],null,['Liquid glass','g-liquid'],['Frosted glass','g-frosted'],['Solid','g-off']],
+ Window:[['Minimise','min'],['Maximise','max'],['Put windows side by side','tile'],['Show desktop','desktop','Ctrl+D'],null,['Ultima layout','ultima'],['Familiar layout','familiar']],
+ Help:[['Ask Ultima Assistant','assist','Ctrl+Shift+Space'],['Keyboard shortcuts','keys'],['About Ultima OS','about']]};
+function barMenu(btn){const m=$('#barmenu'),was=m.dataset.for===btn.dataset.menu&&m.classList.contains('open');closePops();if(was)return;
+ m.dataset.for=btn.dataset.menu;m.innerHTML=MENUS[btn.dataset.menu].map(x=>x?`<button data-mi="${x[1]}">${x[0]}${x[2]?`<small>${x[2]}</small>`:''}</button>`:'<hr>').join('');
+ m.style.left=btn.offsetLeft+'px';m.classList.add('open');btn.setAttribute('aria-expanded','true')}
+function menuItem(k){const f=$('.win.front:not(.minned)');
+ ({files:()=>openApp('files'),terminal:()=>openApp('terminal'),dl:()=>{const w=openApp('files');w.dataset.dir='Downloads';paint(w)},close:()=>f&&closeWin(f),
+  undo:()=>document.execCommand('undo'),copy:()=>{const t=getSelection().toString();navigator.clipboard?.writeText(t).catch(()=>{});toast(t?'Copied.':'Select some text first.')},paste:()=>toast('Paste with Ctrl+V into a text box.'),selall:()=>{const a=f?.querySelector('textarea');a?(a.focus(),a.select()):toast('Nothing to select here.')},
+  dark:()=>setTheme('dark'),light:()=>setTheme('light'),'g-liquid':()=>{S.glass='liquid';save();apply()},'g-frosted':()=>{S.glass='frosted';save();apply()},'g-off':()=>{S.glass='off';save();apply()},
+  min:()=>f&&(f.classList.add('minned'),f.classList.remove('front'),syncDock()),max:()=>f&&f.classList.toggle('maxed'),tile,desktop:()=>{$$('.win').forEach(w=>{w.classList.add('minned');w.classList.remove('front')});syncDock()},
+  ultima:()=>setMode('ultima'),familiar:()=>setMode('familiar'),assist:()=>toggleAssist(true),keys:()=>{const w=openApp('settings');w.dataset.sec='Shortcuts';paint(w)},about:()=>{const w=openApp('settings');w.dataset.sec='About';paint(w)}})[k]?.()}
+function power(kind){closePops();const l=$('#lockscr');l.className=kind==='off'?'off':kind==='sleep'?'dim':'';
+ const btn=$('#lkbtn');btn.textContent=kind==='off'?'Turn on':kind==='sleep'?'Wake up':'Unlock';
+ if(kind==='restart'){l.className='off';btn.textContent='Restarting…';btn.disabled=true;l.hidden=false;setTimeout(()=>{btn.disabled=false;$$('.win').forEach(w=>{delete open[w.dataset.app];w.remove()});syncDock();power('lock')},1600);return}
+ if(kind==='off'){$$('.win').forEach(w=>{delete open[w.dataset.app];w.remove()});syncDock()}
+ lkTick();l.hidden=false;setTimeout(()=>btn.focus(),30)}
+function lkTick(){const d=new Date();$('#lktime').textContent=d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});$('#lkdate').textContent=d.toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'})}
+function unlock(){const l=$('#lockscr');if($('#lkbtn').disabled)return;const wasOff=l.classList.contains('off');if(wasOff){l.className='';$('#lkbtn').textContent='Unlock';lkTick();toast('Ultima OS started.');return}l.hidden=true}
+$('#lockscr').addEventListener('click',unlock);
+$('#pwrbtn').addEventListener('click',e=>{e.stopPropagation();const m=$('#pwrmenu'),on=!m.classList.contains('open');$('#pwrmenu').classList.toggle('open',on)});
+$$('[data-menu]').forEach(b=>b.addEventListener('click',()=>barMenu(b)));
+['#b-wifi','#t-wifi','#b-bat','#t-bat'].forEach(id=>$(id).addEventListener('click',()=>tog('#cc')));
+['#clock','#tclock'].forEach(id=>$(id).addEventListener('click',()=>tog('#widgets')));
+$('#bright').addEventListener('input',e=>desk.style.filter=`brightness(${.45+e.target.value/100*.55})`);
+let volT;$('#vol').addEventListener('input',e=>{clearTimeout(volT);volT=setTimeout(()=>toast(`Volume ${e.target.value}%`),120)});
+desk.addEventListener('submit',e=>{const f=e.target.closest('[data-go]');if(!f)return;e.preventDefault();const v=(f.elements.u?.value||'').trim();if(!v)return;
+ const url=/^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(v)?'https://'+v:/^https?:\/\//.test(v)?v:'https://www.google.com/search?q='+encodeURIComponent(v);
+ const w=window.open(url,'_blank','noopener');toast(w===null?'Your browser blocked the new tab. Allow pop-ups for this page.':'Opened in a new tab.')});
 // ---------- clock ----------
 function tick(){const d=new Date();const t=d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
  $('#clock').textContent=d.toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'})+'  '+t;
