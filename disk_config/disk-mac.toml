@@ -1,0 +1,15 @@
+# Mac edition VM disk settings (Apple chips, for UTM; bootc-image-builder, type qcow2).
+[[customizations.filesystem]]
+mountpoint = "/"
+minsize = "30 GiB"
+
+# A ready-made account so the VM can be logged into straight away.
+# Password: ultima (change it after the first login).
+[[customizations.user]]
+name = "ultima"
+password = "ultima"
+groups = ["wheel"]
+
+# Also print the boot to the serial port, so CI can watch the VM boot.
+[customizations.kernel]
+append = "console=tty0 console=ttyAMA0,115200"

@@ -1,0 +1,69 @@
+#!/bin/bash
+# Tunes Ultima for the PC it is running on. Runs at every boot (it is quick),
+# so moving a disk to another laptop re-tunes it.
+#
+# Older or low-memory laptops (Intel 4th to 7th gen, AMD before Ryzen, or
+# less than 6 GB of memory) get "light mode": no glass refraction or blur,
+# faster animations and no local AI model. Everything else gets the full look.
+#
+#   ultima-hw-tune            detect and apply
+#   ultima-hw-tune --report   print what it found, change nothing
+#   ultima-hw-tune --light | --full   force a mode (remembered)
+#   ultima-hw-tune --auto     go back to detecting
+set -euo pipefail
+
+STATE=/etc/ultima/hardware.conf
+mkdir -p /etc/ultima
+
+cpu=$(awk -F': ' '/^model name/ {print $2; exit}' /proc/cpuinfo)
+mem_gb=$(awk '/MemTotal/ {print int(($2+524288)/1048576)}' /proc/meminfo)
+vendor=$(awk -F': ' '/^vendor_id/ {print $2; exit}' /proc/cpuinfo)
+
+# Intel Core generation from the model number: i5-4300U is 4, i7-8550U is 8,
+# i5-10210U is 10, i7-1165G7 is 11. Newer "Core Ultra" and unknown chips count as new.
+gen=99
+if [[ $cpu =~ i[3579]-([0-9]{4,5})[A-Z]* ]]; then
+    n=${BASH_REMATCH[1]}
+    if [ ${#n} -eq 5 ]; then gen=${n:0:2}; else gen=${n:0:1}; fi
+    # 4-digit numbers starting with 1 are 10th gen and later (i7-1065G7, i5-1235U)
+    if [ ${#n} -eq 4 ] && [ "${n:0:1}" = 1 ]; then gen=${n:0:2}; fi
+elif [[ $cpu =~ (Celeron|Pentium|Atom|Core\(TM\)2) ]]; then
+    gen=3
+elif [ "$vendor" = AuthenticAMD ] && ! [[ $cpu =~ Ryzen|EPYC|Threadripper ]]; then
+    gen=3   # A-series, E-series and older AMD
+fi
+
+mode=full
+if [ "$gen" -lt 8 ] || [ "$mem_gb" -lt 6 ]; then mode=light; fi
+forced=$(sed -n 's/^forced=//p' "$STATE" 2>/dev/null | head -n1)
+case "${1:-}" in
+    --report) echo "CPU: $cpu (generation $gen), memory: ${mem_gb} GB, mode: ${forced:-$mode}"; exit 0 ;;
+    --light|--full) forced=${1#--} ;;
+    --auto) forced= ;;
+esac
+[ -n "$forced" ] && mode=$forced
+
+glass=$(cat /usr/share/ultima/glass-effect-id 2>/dev/null || echo blur)
+kw() { kwriteconfig6 --file /etc/xdg/kwinrc --group Plugins --key "$1" "$2"; }
+
+if [ "$mode" = light ]; then
+    kw "${glass}Enabled" false
+    kw blurEnabled false
+    kw magiclampEnabled false
+    kwriteconfig6 --file /etc/xdg/kdeglobals --group KDE --key AnimationDurationFactor 0.5
+    # Small memory: keep the assistant on its built-in rules (a cloud key can still be added)
+    if [ "$mem_gb" -lt 6 ]; then
+        printf '{"backend": "rules"}\n' > /etc/ultima/assistant.json
+        mkdir -p /var/lib/ultima && touch /var/lib/ultima/ai-setup-done
+    fi
+else
+    if [ "$glass" = blur ]; then kw blurEnabled true; else kw "${glass}Enabled" true; kw blurEnabled false; fi
+    kw magiclampEnabled true
+    kwriteconfig6 --file /etc/xdg/kdeglobals --group KDE --key AnimationDurationFactor 1
+fi
+
+{
+    [ -n "$forced" ] && echo "forced=$forced"
+    printf 'mode=%s\ncpu=%s\ngeneration=%s\nmemory_gb=%s\n' "$mode" "$cpu" "$gen" "$mem_gb"
+} > "$STATE"
+echo "Ultima tuned for this PC: $mode mode ($cpu, ${mem_gb} GB)"

@@ -4,7 +4,7 @@
 # Edit or re-run any time:  sudo ultima-flatpak-setup  (or: ultima-flatpak-setup --group dev)
 
 # --- Essentials ---
-essentials  com.google.Chrome                                 Google Chrome, the default web browser
+essentials  com.google.Chrome|org.chromium.Chromium           Google Chrome (Chromium on Apple-chip Macs), the default web browser
 essentials  org.mozilla.firefox                               Firefox web browser
 essentials  org.libreoffice.LibreOffice                       Office suite for Word, Excel and PowerPoint files
 essentials  org.onlyoffice.desktopeditors                     ONLYOFFICE, a Microsoft Office look-alike

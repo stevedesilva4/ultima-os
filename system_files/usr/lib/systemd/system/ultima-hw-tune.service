@@ -1,0 +1,10 @@
+[Unit]
+Description=Tune Ultima for this PC (light mode on older laptops)
+Before=display-manager.service ultima-ai-setup.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/ultima-hw-tune
+
+[Install]
+WantedBy=multi-user.target

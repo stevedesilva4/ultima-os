@@ -2,6 +2,8 @@
 
 A desktop operating system that is **polished** like macOS, **familiar** like Windows and **open** like Linux.
 
+**Runs on:** Intel Core 4th gen (2013) or newer and AMD Ryzen PCs and laptops, with 4 GB of memory or more, in UEFI or legacy BIOS mode. Older laptops get an automatic light mode. Apple-chip Macs (M1 to M5) run the Mac edition in UTM. See [docs/hardware.md](docs/hardware.md) and [docs/mac.md](docs/mac.md).
+
 Ultima is built on [Fedora Atomic](https://fedoraproject.org/atomic-desktops/) with KDE Plasma 6. The whole OS is defined in one `Containerfile` and rebuilt by GitHub Actions. Installed machines update atomically and can roll back to the previous version.
 
 ## What's in it

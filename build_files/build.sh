@@ -6,7 +6,7 @@ set -ouex pipefail
 ### Files: wallpapers, Plasma themes and layouts, services, scripts
 cp -avf /ctx/system_files/. /
 chmod 0755 /usr/bin/ultima-layout /usr/bin/ultima-flatpak-setup /usr/bin/ultima-welcome \
-    /usr/bin/ultima-assistant /usr/bin/ultima-ai-setup /usr/bin/ultima-exe
+    /usr/bin/ultima-assistant /usr/bin/ultima-ai-setup /usr/bin/ultima-exe /usr/bin/ultima-hw-tune
 
 ### Branding: the name shown in Settings, the boot menu and `fastfetch`
 sed -i \
@@ -20,6 +20,13 @@ grep -q '^VARIANT_ID=' /usr/lib/os-release \
     || echo 'VARIANT_ID=ultima' >> /usr/lib/os-release
 grep -q '^DEFAULT_HOSTNAME=' /usr/lib/os-release \
     || echo 'DEFAULT_HOSTNAME="ultima"' >> /usr/lib/os-release
+
+### Mac edition (ARM): Google Chrome has no ARM build for Linux, so the
+# taskbar pins Chromium there instead.
+if [ "$(uname -m)" = aarch64 ]; then
+    find /usr/share/plasma/look-and-feel -name '*.js' -exec \
+        sed -i 's/com\.google\.Chrome\.desktop/org.chromium.Chromium.desktop/g' {} +
+fi
 
 ### Packages from the Fedora repos
 # Desktop extras, plus developer tools that work best on the system itself
@@ -36,6 +43,7 @@ dnf5 install -y --skip-unavailable \
     android-tools \
     gamescope gamemode mangohud \
     fastfetch \
+    libva-intel-driver thermald \
     kdialog \
     kvantum \
     rsms-inter-fonts \
@@ -89,3 +97,4 @@ systemctl enable ultima-flatpak-setup.service
 # Starts the local AI and downloads a model sized for the PC on first boot
 # (Ollama itself is a quadlet in /usr/share/containers/systemd and starts on its own)
 systemctl enable ultima-ai-setup.service
+systemctl enable ultima-hw-tune.service
