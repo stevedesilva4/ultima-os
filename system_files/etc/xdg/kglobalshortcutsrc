@@ -1,0 +1,8 @@
+[services][org.kde.plasma-systemmonitor.desktop]
+_launch=Ctrl+Shift+Esc
+
+[services][systemsettings.desktop]
+_launch=Meta+I
+
+[services][org.kde.spectacle.desktop]
+RectangularRegionScreenShot=Meta+Shift+S

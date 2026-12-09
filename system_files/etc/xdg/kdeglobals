@@ -1,6 +1,13 @@
 [KDE]
-LookAndFeelPackage=org.ultima.polished.desktop
+LookAndFeelPackage=org.ultima.desktop
 AnimationDurationFactor=0.85
 
 [General]
 AccentColor=58,120,240
+font=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+menuFont=Inter,10,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+toolBarFont=Inter,9,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+smallestReadableFont=Inter,8,-1,5,400,0,0,0,0,0,0,0,0,0,0,1
+
+[WM]
+activeFont=Inter,10,-1,5,600,0,0,0,0,0,0,0,0,0,0,1

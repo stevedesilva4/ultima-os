@@ -1,0 +1,18 @@
+#!/bin/bash
+# Runs once at a user's first login: lets them pick a desktop layout.
+set -u
+flag="${XDG_CONFIG_HOME:-$HOME/.config}/ultima/welcome-done"
+[ -e "$flag" ] && exit 0
+mkdir -p "$(dirname "$flag")"
+sleep 4   # let Plasma finish starting
+
+choice=$(kdialog --title "Welcome to Ultima OS" --icon ultima-os \
+    --radiolist "Welcome to Ultima OS. How would you like your desktop?<br><br>You can change this later in System Settings, under Global Theme." \
+    ultima   "Ultima: centered taskbar and start menu (recommended)" on \
+    familiar "Familiar: classic taskbar with the start menu on the left" off \
+    polished "Polished: top bar and dock, like a Mac" off) || choice=ultima
+
+touch "$flag"
+if [ "$choice" != "ultima" ]; then
+    /usr/bin/ultima-layout "$choice"
+fi

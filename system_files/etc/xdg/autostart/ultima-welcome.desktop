@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Ultima Welcome
+Comment=Choose your desktop layout on first login
+Exec=/usr/bin/ultima-welcome
+Icon=ultima-os
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2
+NoDisplay=true

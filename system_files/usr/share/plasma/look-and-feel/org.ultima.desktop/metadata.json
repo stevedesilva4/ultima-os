@@ -1,0 +1,12 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [{ "Name": "Ultima OS" }],
+        "Description": "Ultima: a centered taskbar with the start button and pinned apps, status icons on the right, glass and smooth animations",
+        "Id": "org.ultima.desktop",
+        "License": "GPLv2+",
+        "Name": "Ultima",
+        "Website": "https://github.com/stevedesilva4/ultima-os"
+    },
+    "X-Plasma-APIVersion": "2"
+}

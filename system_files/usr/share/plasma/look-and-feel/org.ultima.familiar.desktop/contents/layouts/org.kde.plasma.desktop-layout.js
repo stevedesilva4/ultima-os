@@ -6,7 +6,9 @@ taskbar.height = 2 * Math.ceil(gridUnit * 2.5 / 2)
 taskbar.floating = false
 
 // Start menu on the left
-taskbar.addWidget("org.kde.plasma.kickoff")
+var start = taskbar.addWidget("org.kde.plasma.kickoff")
+start.currentConfigGroup = ["General"]
+start.writeConfig("icon", "ultima-start")
 
 // Pinned and running apps
 var tasks = taskbar.addWidget("org.kde.plasma.icontasks")
@@ -14,6 +16,7 @@ tasks.currentConfigGroup = ["General"]
 tasks.writeConfig("launchers", [
     "applications:org.kde.dolphin.desktop",
     "applications:org.mozilla.firefox.desktop",
+    "applications:org.libreoffice.LibreOffice.desktop",
     "applications:com.usebottles.bottles.desktop",
     "applications:org.kde.discover.desktop"
 ])

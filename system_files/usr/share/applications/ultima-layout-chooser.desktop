@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Choose desktop layout
+Comment=Switch between the Ultima, Familiar and Polished layouts
+Exec=sh -c 'rm -f "${XDG_CONFIG_HOME:-$HOME/.config}/ultima/welcome-done"; /usr/bin/ultima-welcome'
+Icon=ultima-os
+Categories=Settings;DesktopSettings;
+Keywords=layout;taskbar;dock;start menu;theme;

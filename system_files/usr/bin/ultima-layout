@@ -1,20 +1,16 @@
 #!/bin/bash
-# Switch the desktop between Ultima's two layouts.
+# Switch the desktop between Ultima's layouts.
+#   ultima-layout ultima     centered floating taskbar (the default)
+#   ultima-layout familiar   classic full-width taskbar, start menu on the left
 #   ultima-layout polished   top bar + floating dock, window buttons on the left
-#   ultima-layout familiar   Windows-style taskbar, window buttons on the right
 set -euo pipefail
 
 case "${1:-}" in
-    polished)
-        theme=org.ultima.polished.desktop
-        left=XIA; right=""
-        ;;
-    familiar)
-        theme=org.ultima.familiar.desktop
-        left=""; right=IAX
-        ;;
+    ultima)   theme=org.ultima.desktop;          left=M;   right=IAX ;;
+    familiar) theme=org.ultima.familiar.desktop; left=M;   right=IAX ;;
+    polished) theme=org.ultima.polished.desktop; left=XIA; right=""  ;;
     *)
-        echo "Usage: ultima-layout polished|familiar" >&2
+        echo "Usage: ultima-layout ultima|familiar|polished" >&2
         exit 1
         ;;
 esac

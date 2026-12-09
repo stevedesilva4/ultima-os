@@ -1,0 +1,14 @@
+[Default Applications]
+application/x-ms-dos-executable=com.usebottles.bottles.desktop
+application/x-msdownload=com.usebottles.bottles.desktop
+application/x-msi=com.usebottles.bottles.desktop
+application/x-ms-shortcut=com.usebottles.bottles.desktop
+application/vnd.openxmlformats-officedocument.wordprocessingml.document=org.libreoffice.LibreOffice.writer.desktop
+application/msword=org.libreoffice.LibreOffice.writer.desktop
+application/vnd.openxmlformats-officedocument.spreadsheetml.sheet=org.libreoffice.LibreOffice.calc.desktop
+application/vnd.ms-excel=org.libreoffice.LibreOffice.calc.desktop
+application/vnd.openxmlformats-officedocument.presentationml.presentation=org.libreoffice.LibreOffice.impress.desktop
+application/vnd.ms-powerpoint=org.libreoffice.LibreOffice.impress.desktop
+x-scheme-handler/http=org.mozilla.firefox.desktop
+x-scheme-handler/https=org.mozilla.firefox.desktop
+text/html=org.mozilla.firefox.desktop

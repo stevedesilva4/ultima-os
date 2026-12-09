@@ -8,10 +8,11 @@ Ultima is built on [Fedora Atomic](https://fedoraproject.org/atomic-desktops/) w
 
 | | |
 | --- | --- |
-| **Two layouts** | *Polished*: a top bar, a centered floating dock and window buttons on the left (the default). *Familiar*: one taskbar with a start menu and window buttons on the right. Switch any time with `ultima-layout polished` or `ultima-layout familiar`, or under System Settings › Global Theme. |
+| **Three layouts** | *Ultima* (the default): a floating, centered taskbar with the start button, pinned apps, weather on the left and the tray on the right, in the style of the Windows 12 concepts. *Familiar*: the classic full-width taskbar with the start menu in the corner. *Polished*: a top bar and floating dock with window buttons on the left, like a Mac. On first login a welcome dialog asks which one you want. Switch any time with `ultima-layout ultima\|familiar\|polished`, the "Choose desktop layout" app, or System Settings › Global Theme. |
+| **Windows habits** | Window buttons on the right, Win+E for files, Win+D for the desktop, Win+L to lock, Win+I for settings, Win+Shift+S for screenshots, Ctrl+Shift+Esc for the task manager, and drag a window to an edge to snap it. `.exe` and `.msi` files open in Bottles, and Word, Excel and PowerPoint files open in LibreOffice. |
 | **Windows apps** | Bottles (Wine) is installed on first boot, so `.exe` installers run like they do on Windows. Steam's Proton handles games. |
 | **Apps** | Flathub is enabled, and Firefox, LibreOffice, VLC and Flatseal are installed on first boot. |
-| **Look** | The Ultima wallpaper in light and dark versions, a blue accent, blur and gentle animations. |
+| **Look** | The Ultima wallpaper in light and dark versions (also on the login screen), the Inter font, a blue accent, blur and gentle animations. |
 | **Updates** | `bootc upgrade` or Discover pulls the newest image from `ghcr.io/stevedesilva4/ultima-os`. |
 
 ## Layout of this repo
@@ -21,9 +22,10 @@ Containerfile                 the OS definition
 build_files/build.sh          everything that turns Fedora Kinoite into Ultima
 system_files/                 files copied into the OS as-is
   etc/xdg/                    system defaults (theme, accent, window buttons)
-  usr/share/plasma/look-and-feel/   the Polished and Familiar layouts
+  usr/share/plasma/look-and-feel/   the Ultima, Familiar and Polished layouts
   usr/share/wallpapers/Ultima/      wallpaper (made by tools/make-wallpaper.py)
   usr/bin/ultima-layout       layout switcher
+  usr/bin/ultima-welcome      first-login layout chooser
   usr/bin/ultima-flatpak-setup + its systemd service: first-boot apps
 disk_config/                  settings for the ISO and the VM image
 .github/workflows/            CI: build.yml (image), build-iso.yml (ISO + VM)
@@ -57,8 +59,8 @@ Open `prototype/index.html` in a browser to try the Ultima desktop without insta
 | --- | --- | --- |
 | 0 | Foundations: branded image, CI, ISO | in progress |
 | 1 | Design system and web prototype | prototype started |
-| 2 | Branded alpha: themes, installer, Flatpak by default | |
+| 2 | Branded alpha: themes, installer, Flatpak by default | in progress |
 | 3 | Ultima Shell: our own dock, top bar, launcher and settings in QML | |
-| 4 | Windows familiarity: start menu mode, shortcuts, `.exe` support | |
+| 4 | Windows familiarity: start menu mode, shortcuts, `.exe` support | in progress |
 | 5 | Public beta | |
 | 1.0 | Polished release | |
