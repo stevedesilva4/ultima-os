@@ -1,8 +1,8 @@
 [Default Applications]
-application/x-ms-dos-executable=com.usebottles.bottles.desktop
-application/x-msdownload=com.usebottles.bottles.desktop
-application/x-msi=com.usebottles.bottles.desktop
-application/x-ms-shortcut=com.usebottles.bottles.desktop
+application/x-ms-dos-executable=ultima-exe.desktop
+application/x-msdownload=ultima-exe.desktop
+application/x-msi=ultima-exe.desktop
+application/x-ms-shortcut=ultima-exe.desktop
 application/vnd.openxmlformats-officedocument.wordprocessingml.document=org.libreoffice.LibreOffice.writer.desktop
 application/msword=org.libreoffice.LibreOffice.writer.desktop
 application/vnd.openxmlformats-officedocument.spreadsheetml.sheet=org.libreoffice.LibreOffice.calc.desktop
@@ -16,3 +16,5 @@ x-scheme-handler/about=com.google.Chrome.desktop
 x-scheme-handler/unknown=com.google.Chrome.desktop
 application/xhtml+xml=com.google.Chrome.desktop
 application/pdf=org.kde.okular.desktop
+application/x-ms-installer=ultima-exe.desktop
+application/vnd.microsoft.portable-executable=ultima-exe.desktop

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Ultima Setup
+Comment=Choose your layout, look and assistant again
+Exec=ultima-welcome --again
+Icon=ultima-os
+Categories=Settings;

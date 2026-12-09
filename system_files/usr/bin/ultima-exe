@@ -1,0 +1,81 @@
+#!/bin/bash
+# Double-click a Windows installer (.exe or .msi) and get a normal app:
+# Ultima makes a Wine bottle for it with Bottles, runs the installer, and
+# puts the installed program in the start menu and on the desktop.
+#   ultima-exe ~/Downloads/setup.exe
+set -uo pipefail
+
+exe=${1:-}
+if [ -z "$exe" ] || [ ! -f "$exe" ]; then
+    kdialog --error "Choose a Windows installer (.exe or .msi) to open." 2>/dev/null \
+        || echo "Usage: ultima-exe INSTALLER.exe" >&2
+    exit 2
+fi
+exe=$(realpath "$exe")
+base=$(basename "$exe")
+lower=${base,,}
+bottles() { flatpak run --filesystem="$(dirname "$exe")":ro --command=bottles-cli com.usebottles.bottles "$@"; }
+
+if ! flatpak info com.usebottles.bottles >/dev/null 2>&1; then
+    kdialog --sorry "Bottles, which runs Windows apps, is still being installed. Try again in a few minutes." 2>/dev/null
+    exit 1
+fi
+
+# Quick compatibility check from what is known to work under Wine and Proton
+note="Most Windows apps work. If this one doesn't, Ultima Assistant can suggest an alternative."
+case "$lower" in
+    *valorant*|*riot*|*faceit*|*vanguard*|*battleye*|*easyanticheat*)
+        note="⚠ This uses anti-cheat that blocks Linux. It will probably not run." ;;
+    *adobe*|*creative*cloud*|*photoshop*|*premiere*)
+        note="⚠ Adobe apps rarely work under Wine. GIMP, Krita, Kdenlive and DaVinci Resolve are installed alternatives." ;;
+    *office*|*o365*|*microsoft365*)
+        note="⚠ Microsoft Office installs poorly. LibreOffice and ONLYOFFICE are already installed and open Office files." ;;
+    *steam*|*epic*|*gog*)
+        note="Games stores have native versions on Ultima: Steam and Heroic are in your start menu." ;;
+    *npp*|*notepad*|*7z*|*vlc*|*winrar*|*irfan*|*putty*|*winscp*|*paint.net*|*foobar*)
+        note="✓ Known to work well." ;;
+esac
+
+name=${base%.*}
+name=$(printf '%s' "$name" | sed -E 's/[-_ ]?(setup|installer|install|x64|x86|win64|win32|v?[0-9][0-9.]*)//Ig; s/[^A-Za-z0-9 +.-]//g; s/^ +| +$//g')
+[ -n "$name" ] || name="Windows App"
+name=$(kdialog --title "Install a Windows app" --icon wine \
+    --inputbox "Install <b>$base</b> as:<br><br>$note" "$name" 2>/dev/null) || exit 0
+bottle=$(printf '%s' "$name" | tr -c 'A-Za-z0-9' '-' | sed 's/-*$//')
+
+drive="$HOME/.var/app/com.usebottles.bottles/data/bottles/bottles/$bottle/drive_c"
+if [ ! -d "$drive" ]; then
+    notify-send -a "Ultima OS" -i wine "Preparing $name" "Setting up a Windows environment. This takes a minute the first time."
+    bottles new --bottle-name "$bottle" --environment application >/dev/null 2>&1 || {
+        kdialog --error "Couldn't prepare a Windows environment for $name." 2>/dev/null; exit 1; }
+fi
+
+stamp=$(mktemp); sleep 1
+bottles run -b "$bottle" -e "$exe"
+
+# Find the program the installer added: the newest .exe that isn't an uninstaller
+prog=$(find "$drive/Program Files" "$drive/Program Files (x86)" "$drive/users" -iname "*.exe" -cnewer "$stamp" 2>/dev/null \
+       | grep -viE 'unins|uninst|setup|update|crash|helper|install' \
+       | xargs -r -d '\n' ls -S 2>/dev/null | head -n1)
+rm -f "$stamp"
+if [ -z "$prog" ]; then
+    notify-send -a "Ultima OS" -i wine "$name" "Finished. If it installed a program, open it from Bottles."
+    exit 0
+fi
+
+apps="$HOME/.local/share/applications"; mkdir -p "$apps"
+entry="$apps/ultima-win-$bottle.desktop"
+cat > "$entry" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=$name
+Comment=Windows app, runs with Wine
+Exec=flatpak run --command=bottles-cli com.usebottles.bottles run -b "$bottle" -e "$prog"
+Icon=wine
+Categories=Wine;
+StartupWMClass=$(basename "$prog")
+DESKTOP
+desk=$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop"); mkdir -p "$desk"
+cp "$entry" "$desk/" && chmod +x "$desk/$(basename "$entry")"
+update-desktop-database "$apps" >/dev/null 2>&1 || true
+notify-send -a "Ultima OS" -i wine "$name is installed" "It's in your start menu and on your desktop."

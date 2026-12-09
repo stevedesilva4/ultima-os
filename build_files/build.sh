@@ -6,7 +6,7 @@ set -ouex pipefail
 ### Files: wallpapers, Plasma themes and layouts, services, scripts
 cp -avf /ctx/system_files/. /
 chmod 0755 /usr/bin/ultima-layout /usr/bin/ultima-flatpak-setup /usr/bin/ultima-welcome \
-    /usr/bin/ultima-assistant /usr/bin/ultima-ai-setup
+    /usr/bin/ultima-assistant /usr/bin/ultima-ai-setup /usr/bin/ultima-exe
 
 ### Branding: the name shown in Settings, the boot menu and `fastfetch`
 sed -i \
@@ -64,6 +64,19 @@ dnf5 -y copr disable infinality/kwin-effects-better-blur-dx || true
 if [ -d /usr/share/sddm/themes/breeze ]; then
     printf '[General]\nbackground=/usr/share/wallpapers/Ultima/contents/images_dark/3840x2160.jpg\n' \
         > /usr/share/sddm/themes/breeze/theme.conf.user
+fi
+
+### Boot screen: the Ultima hydra (Plymouth two-step, spinner images from Fedora)
+if [ -d /usr/share/plymouth/themes/spinner ]; then
+    for f in /usr/share/plymouth/themes/spinner/*.png; do
+        [ "$(basename "$f")" = watermark.png ] || cp -n "$f" /usr/share/plymouth/themes/ultima/
+    done
+    plymouth-set-default-theme ultima
+    # Rebuild the initramfs so the new theme shows from the first second of boot
+    KVER=$(ls /usr/lib/modules | sort -V | tail -n1)
+    dracut --no-hostonly --kver "$KVER" --reproducible --add ostree -f "/usr/lib/modules/$KVER/initramfs.img" \
+        || echo "WARNING: initramfs rebuild failed; boot screen updates on the next kernel"
+    chmod 0600 "/usr/lib/modules/$KVER/initramfs.img"
 fi
 
 ### Icons and app menus pick up the new files
