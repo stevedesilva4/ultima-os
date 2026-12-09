@@ -1,0 +1,4 @@
+{"name": "Work", "icon": "briefcase", "description": "Office apps, email and calls. Only important notifications.",
+ "wallpaper": "/usr/share/wallpapers/Ultima/contents/images/3840x2160.jpg",
+ "theme": "light", "apps": ["org.libreoffice.LibreOffice", "com.google.Chrome", "org.mozilla.Thunderbird"],
+ "quiet": "mostly", "power": "balanced"}

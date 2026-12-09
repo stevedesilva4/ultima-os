@@ -1,0 +1,244 @@
+#!/usr/bin/python3
+"""Ultima Battery and Speed Coach: what is draining power or slowing the PC,
+and one-tap fixes.
+
+  ultima-coach            check and offer fixes in a window
+  ultima-coach --report   print the check (add --json for the assistant and panel)
+  ultima-coach --fix ID   apply one fix from the report
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HOME = Path.home()
+CLK = os.sysconf("SC_CLK_TCK")
+PAGE = os.sysconf("SC_PAGE_SIZE")
+IGNORE = {"kworker", "ksoftirqd", "rcu_sched", "migration", "ultima-coach", "python3", "kdialog"}
+
+
+def app_of(pid):
+    """A friendly app name: the Flatpak ID or desktop app unit if there is one, else the program."""
+    try:
+        cg = Path(f"/proc/{pid}/cgroup").read_text()
+        for part in cg.replace("\n", "/").split("/"):
+            if part.startswith("app-flatpak-"):
+                return part[len("app-flatpak-"):].rsplit("-", 1)[0]
+            if part.startswith("app-") and part.endswith(".scope") and "@" not in part:
+                return part[4:-6].rsplit("-", 1)[0]
+        return Path(f"/proc/{pid}/comm").read_text().strip()
+    except OSError:
+        return None
+
+
+def cpu_times():
+    out = {}
+    for p in Path("/proc").iterdir():
+        if not p.name.isdigit():
+            continue
+        try:
+            f = (p / "stat").read_text().rsplit(")", 1)[1].split()
+            rss = int(f[21]) * PAGE
+            out[int(p.name)] = (int(f[11]) + int(f[12]), rss)
+        except (OSError, IndexError, ValueError):
+            pass
+    return out
+
+
+def sample(seconds=2.0):
+    a = cpu_times()
+    time.sleep(seconds)
+    b = cpu_times()
+    apps = {}
+    for pid, (t1, rss) in b.items():
+        t0 = a.get(pid, (t1, 0))[0]
+        name = app_of(pid)
+        if not name or name in IGNORE:
+            continue
+        cpu = (t1 - t0) / CLK / seconds * 100
+        e = apps.setdefault(name, {"app": name, "cpu": 0.0, "memory_mb": 0, "pids": []})
+        e["cpu"] += cpu
+        e["memory_mb"] += rss // 2**20
+        e["pids"].append(pid)
+    # Leave out kernel threads (no memory of their own)
+    return sorted((e for e in apps.values() if e["memory_mb"] > 0), key=lambda e: -e["cpu"])
+
+
+def battery():
+    for bat in sorted(Path("/sys/class/power_supply").glob("BAT*")):
+        try:
+            r = lambda k: (bat / k).read_text().strip()
+            info = {"percent": int(r("capacity")), "status": r("status")}
+            try:
+                info["watts"] = round(int(r("power_now")) / 1e6, 1)
+            except (OSError, ValueError):
+                try:
+                    info["watts"] = round(int(r("current_now")) * int(r("voltage_now")) / 1e12, 1)
+                except (OSError, ValueError):
+                    pass
+            try:
+                full = int(r("energy_full")) / int(r("energy_full_design"))
+                info["health"] = round(full * 100)
+            except (OSError, ValueError, ZeroDivisionError):
+                pass
+            return info
+        except (OSError, ValueError):
+            continue
+    return None
+
+
+def run(*cmd):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def dir_size(p):
+    total = 0
+    for root, _, files in os.walk(p):
+        for f in files:
+            try:
+                total += os.lstat(os.path.join(root, f)).st_size
+            except OSError:
+                pass
+    return total
+
+
+def memory():
+    m = {}
+    for line in Path("/proc/meminfo").read_text().splitlines():
+        k, v = line.split(":", 1)
+        m[k] = int(v.split()[0]) * 1024
+    return m["MemTotal"], m["MemTotal"] - m.get("MemAvailable", m["MemFree"])
+
+
+def report():
+    apps = sample()
+    total, used = memory()
+    disk = shutil.disk_usage(HOME)
+    bat = battery()
+    prof = run("powerprofilesctl", "get")
+    profile = prof.stdout.strip() if prof and prof.returncode == 0 else None
+    cache = dir_size(HOME / ".cache") if (HOME / ".cache").is_dir() else 0
+    fixes = []
+
+    for a in apps[:3]:
+        if a["cpu"] >= 25:
+            fixes.append({"id": f"quit:{a['app']}", "title": f"Quit {a['app']}",
+                          "why": f"it is using {a['cpu']:.0f}% of the processor"})
+    if used / total > 0.85:
+        big = max(apps, key=lambda e: e["memory_mb"], default=None)
+        if big and not any(f["id"] == f"quit:{big['app']}" for f in fixes):
+            fixes.append({"id": f"quit:{big['app']}", "title": f"Quit {big['app']}",
+                          "why": f"memory is {used / total:.0%} full and it uses {big['memory_mb'] / 1024:.1f} GB"})
+    if bat and bat["status"] == "Discharging" and profile and profile != "power-saver":
+        fixes.append({"id": "power:power-saver", "title": "Switch to power saver",
+                      "why": f"you're on battery at {bat['percent']}%"})
+    if bat and bat["status"] != "Discharging" and profile == "power-saver":
+        fixes.append({"id": "power:balanced", "title": "Switch back to balanced power",
+                      "why": "you're plugged in, so there's no need to save power"})
+    if disk.free / disk.total < 0.10 or cache > 2 * 2**30:
+        fixes.append({"id": "clean", "title": f"Clear {cache / 2**30:.1f} GB of temporary files",
+                      "why": f"the disk has {disk.free / 1e9:.0f} GB free" if disk.free / disk.total < 0.10
+                      else "old app caches are taking space"})
+    hw = Path("/etc/ultima/hardware.conf")
+    if hw.exists() and "mode=full" in hw.read_text() and (apps and apps[0]["app"] in ("kwin_wayland", "plasmashell")
+                                                          and apps[0]["cpu"] > 20):
+        fixes.append({"id": "light", "title": "Turn on light mode",
+                      "why": "the desktop effects are working this PC hard"})
+
+    return {
+        "top_apps": [{k: (round(v, 1) if isinstance(v, float) else v) for k, v in a.items() if k != "pids"}
+                     for a in apps[:5]],
+        "memory": {"used_gb": round(used / 2**30, 1), "total_gb": round(total / 2**30, 1)},
+        "disk": {"free_gb": round(disk.free / 1e9), "used_percent": round(100 - disk.free / disk.total * 100)},
+        "battery": bat, "power_profile": profile, "fixes": fixes,
+    }
+
+
+def fix(fid):
+    kind, _, arg = fid.partition(":")
+    if kind == "quit":
+        for a in sample(0.2):
+            if a["app"] == arg:
+                r = run("flatpak", "kill", arg) if "." in arg else None
+                if not (r and r.returncode == 0):
+                    for pid in a["pids"]:
+                        try:
+                            os.kill(pid, 15)
+                        except OSError:
+                            pass
+                return f"Closed {arg}."
+        return f"{arg} isn't running any more."
+    if kind == "power":
+        r = run("powerprofilesctl", "set", arg)
+        return f"Power mode is now {arg.replace('-', ' ')}." if r and r.returncode == 0 else "Couldn't change the power mode."
+    if kind == "clean":
+        before = dir_size(HOME / ".cache")
+        cutoff = time.time() - 3 * 86400
+        for root, _, files in os.walk(HOME / ".cache"):
+            for f in files:
+                p = os.path.join(root, f)
+                try:
+                    if os.lstat(p).st_atime < cutoff:
+                        os.remove(p)
+                except OSError:
+                    pass
+        run("flatpak", "uninstall", "--unused", "-y", "--noninteractive")
+        return f"Freed {(before - dir_size(HOME / '.cache')) / 2**30:.1f} GB."
+    if kind == "light":
+        r = run("pkexec", "ultima-hw-tune", "--light")
+        return "Light mode is on. Log out and back in to finish." if r and r.returncode == 0 else "Light mode wasn't changed."
+    return f"Unknown fix {fid}"
+
+
+def describe(r):
+    lines = []
+    b = r["battery"]
+    if b:
+        w = f", using {b['watts']} W" if b.get("watts") else ""
+        h = f", battery health {b['health']}%" if b.get("health") else ""
+        lines.append(f"Battery {b['percent']}% ({b['status'].lower()}{w}{h})")
+    lines.append(f"Memory {r['memory']['used_gb']} of {r['memory']['total_gb']} GB, "
+                 f"disk {r['disk']['used_percent']}% used, power mode {r['power_profile'] or 'unknown'}")
+    busy = [f"{a['app']} {a['cpu']:.0f}%" for a in r["top_apps"] if a["cpu"] >= 1][:3]
+    lines.append("Busiest apps: " + (", ".join(busy) if busy else "nothing is busy right now"))
+    return "\n".join(lines)
+
+
+def gui():
+    r = report()
+    text = describe(r)
+    if not r["fixes"]:
+        subprocess.run(["kdialog", "--title", "Coach", "--msgbox", text + "\n\nEverything looks good."])
+        return 0
+    items = []
+    for f in r["fixes"]:
+        items += [f["id"], f"{f['title']}: {f['why']}", "on"]
+    pick = subprocess.run(["kdialog", "--title", "Coach", "--separate-output", "--checklist",
+                           text + "\n\nSuggested fixes:", *items], capture_output=True, text=True)
+    if pick.returncode != 0:
+        return 0
+    done = [fix(fid) for fid in pick.stdout.split()]
+    subprocess.run(["kdialog", "--title", "Coach", "--passivepopup", "\n".join(done), "6"])
+    return 0
+
+
+def main(argv):
+    if "--fix" in argv:
+        print(fix(argv[argv.index("--fix") + 1]))
+        return 0
+    if "--report" in argv:
+        r = report()
+        print(json.dumps(r) if "--json" in argv else describe(r) + "".join(
+            f"\n  fix: {f['title']} ({f['why']})  [ultima-coach --fix {f['id']}]" for f in r["fixes"]))
+        return 0
+    return gui()
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

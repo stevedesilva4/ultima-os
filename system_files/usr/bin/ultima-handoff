@@ -1,0 +1,92 @@
+#!/bin/bash
+# Ultima Handoff: move what you're doing between your phone and the PC.
+# Built on KDE Connect (free apps for Android and iPhone, "KDE Connect").
+#
+# Phone -> PC: in any phone app tap Share › KDE Connect › this PC. Links open
+#   in the browser here, files land in Downloads, and the clipboard is shared.
+# PC -> phone: ultima-handoff send FILE|URL   (or right-click a file › Send to phone)
+# Music: play/pause and skip on either device from the other.
+#
+#   ultima-handoff              menu
+#   ultima-handoff pair         pair a phone
+#   ultima-handoff send X       send a file, a link, or the clipboard ("clipboard")
+#   ultima-handoff ring         make your phone ring
+#   ultima-handoff status       paired phones (add --json)
+set -uo pipefail
+
+say()  { kdialog --title "Handoff" --passivepopup "$1" 6 2>/dev/null || echo "$1"; }
+fail() { kdialog --title "Handoff" --sorry "$1" 2>/dev/null || echo "$1" >&2; exit 1; }
+command -v kdeconnect-cli >/dev/null || fail "KDE Connect isn't installed."
+
+phone() {   # first reachable paired device id
+    kdeconnect-cli --list-available --id-only 2>/dev/null | head -n1
+}
+phone_name() { kdeconnect-cli --list-available --id-name-only 2>/dev/null | head -n1 | cut -d' ' -f2-; }
+
+need_phone() {
+    id=$(phone)
+    [ -n "$id" ] && return 0
+    if kdeconnect-cli --list-devices --id-only 2>/dev/null | grep -q .; then
+        fail "Your phone isn't reachable. Open KDE Connect on it, and make sure it's on the same Wi-Fi as this PC."
+    fi
+    kdialog --title "Handoff" --yesno "No phone is paired yet. Pair one now?" && pair
+    exit 0
+}
+
+pair() {
+    kdialog --title "Handoff" --msgbox "To pair your phone:
+
+1. Install \"KDE Connect\" from the Play Store or the App Store (it's free).
+2. Connect the phone to the same Wi-Fi as this PC.
+3. Open KDE Connect on the phone, tap this PC ($(hostname)), then tap Pair.
+4. Accept the request that appears here.
+
+The settings window opens next, so you can see the phone appear."
+    systemsettings kcm_kdeconnect >/dev/null 2>&1 &
+}
+
+send() {
+    need_phone
+    what=${1:-clipboard}
+    if [ "$what" = clipboard ]; then
+        what=$(qdbus6 org.kde.klipper /klipper getClipboardContents 2>/dev/null || wl-paste 2>/dev/null)
+        [ -n "$what" ] || fail "The clipboard is empty."
+    fi
+    if [ -e "$what" ]; then
+        kdeconnect-cli -d "$id" --share "$(realpath "$what")" && say "Sent $(basename "$what") to $(phone_name)."
+    elif [[ $what =~ ^https?:// ]]; then
+        kdeconnect-cli -d "$id" --share "$what" && say "Opened the link on $(phone_name)."
+    else
+        kdeconnect-cli -d "$id" --share-text "$what" && say "Sent the text to $(phone_name)."
+    fi
+}
+
+case "${1:-menu}" in
+pair)   pair ;;
+send)   shift; send "${1:-clipboard}" ;;
+ring)   need_phone; kdeconnect-cli -d "$id" --ring && say "Ringing $(phone_name)..." ;;
+status)
+    if [ "${2:-}" = "--json" ]; then
+        printf '{"available": "%s", "paired": %s}\n' "$(phone_name)" \
+            "$(kdeconnect-cli --list-devices --id-only 2>/dev/null | grep -c .)"
+    else
+        kdeconnect-cli --list-devices 2>/dev/null || echo "No phones paired."
+    fi ;;
+menu)
+    pick=$(kdialog --title "Handoff" --menu "Continue between your phone and this PC" \
+        send-file "Send a file to my phone" \
+        send-clip "Send what I copied (a link or text) to my phone" \
+        ring "Find my phone (make it ring)" \
+        pair "Pair a phone" \
+        help "How do I continue from my phone on this PC?") || exit 0
+    case $pick in
+        send-file) f=$(kdialog --getopenfilename "$HOME") && send "$f" ;;
+        send-clip) send clipboard ;;
+        ring) "$0" ring ;;
+        pair) pair ;;
+        help) kdialog --title "Handoff" --msgbox "On your phone, open what you want to continue (a web page, a document, a photo), tap Share, then KDE Connect, then this PC.
+
+Links open straight away in the browser here, files appear in Downloads, and anything you copy on one device can be pasted on the other. Music playing on either device shows its controls on the other." ;;
+    esac ;;
+*)  sed -n '2,18p' "$0" ;;
+esac

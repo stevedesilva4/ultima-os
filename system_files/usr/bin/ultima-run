@@ -1,0 +1,93 @@
+#!/bin/bash
+# Ultima "Run anything": double-click an app file from any system and it runs,
+# each kind in its own sandbox so it can't change Ultima itself.
+#
+#   Windows .exe/.msi   -> its own Wine bottle (ultima-exe)
+#   Android .apk        -> Waydroid, an Android container
+#   Linux .AppImage     -> the "ultima-apps" Fedora container
+#   Debian/Ubuntu .deb  -> the "ultima-debian" container
+#   Fedora/RHEL .rpm    -> the "ultima-apps" Fedora container
+# Apps from .apk, .deb and .rpm files get a start menu entry like any other app.
+#
+#   ultima-run FILE
+set -uo pipefail
+
+file=${1:-}
+[ -n "$file" ] && [ -f "$file" ] || { echo "usage: ultima-run FILE"; exit 1; }
+file=$(realpath "$file")
+name=$(basename "$file")
+ask()  { kdialog --title "Ultima" --yesno "$1" 2>/dev/null; }
+say()  { kdialog --title "Ultima" --passivepopup "$1" 6 2>/dev/null || echo "$1"; }
+fail() { kdialog --title "Ultima" --error "$1" 2>/dev/null || echo "$1" >&2; exit 1; }
+progress() { kdialog --title "Ultima" --passivepopup "$1" 30 2>/dev/null & }
+
+need_box() {   # $1 container name, $2 image
+    if ! distrobox list --no-color 2>/dev/null | awk -F'|' '{gsub(/ /,"",$2); print $2}' | grep -qx "$1"; then
+        progress "Setting up a safe container for $name (one time, a few minutes)..."
+        distrobox create --yes --name "$1" --image "$2" --no-entry >/dev/null || fail "Couldn't set up the container for $name."
+    fi
+}
+
+case "${name,,}" in
+*.exe|*.msi)
+    exec ultima-exe "$file" ;;
+
+*.apk)
+    command -v waydroid >/dev/null || fail "Android support isn't installed on this PC."
+    if ! waydroid status 2>/dev/null | grep -q "Initialized"; then
+        ask "Android apps need a one-time setup. Ultima will download Android (about 1 GB) and run it in a sandbox.\n\nSet it up now?" || exit 0
+        progress "Downloading Android. This takes a few minutes..."
+        pkexec waydroid init -s GAPPS || pkexec waydroid init || fail "Android setup didn't finish. Check the internet connection and try again."
+        pkexec systemctl enable --now waydroid-container.service
+    fi
+    pgrep -f "waydroid session" >/dev/null || { waydroid session start >/dev/null 2>&1 & sleep 15; }
+    progress "Installing $name..."
+    waydroid app install "$file" || fail "Android couldn't install $name."
+    say "$name is installed. Find it in the start menu."
+    ;;
+
+*.appimage)
+    dest="$HOME/Applications"; mkdir -p "$dest"
+    [ "$(dirname "$file")" = "$dest" ] || { cp -n "$file" "$dest/" && file="$dest/$name"; }
+    chmod +x "$file"
+    need_box ultima-apps registry.fedoraproject.org/fedora-toolbox:latest
+    app=${name%.*}
+    mkdir -p "$HOME/.local/share/applications"
+    cat > "$HOME/.local/share/applications/appimage-${app// /-}.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=${app//[-_]/ }
+Exec=distrobox enter ultima-apps -- "$file" --appimage-extract-and-run
+Icon=application-x-executable
+Categories=Utility;
+Comment=AppImage, running in its own container
+EOF
+    say "$app is ready in the start menu. Starting it now..."
+    exec distrobox enter ultima-apps -- "$file" --appimage-extract-and-run
+    ;;
+
+*.deb)
+    need_box ultima-debian docker.io/library/debian:stable
+    progress "Installing $name..."
+    distrobox enter ultima-debian -- sudo apt-get install -y "$file" || fail "Couldn't install $name."
+    pkg=$(distrobox enter ultima-debian -- dpkg-deb -f "$file" Package 2>/dev/null | tr -d '\r')
+    for d in $(distrobox enter ultima-debian -- dpkg -L "$pkg" 2>/dev/null | tr -d '\r' | grep '^/usr/share/applications/.*\.desktop$'); do
+        distrobox enter ultima-debian -- distrobox-export --app "$d" >/dev/null 2>&1
+    done
+    say "$pkg is installed. Find it in the start menu."
+    ;;
+
+*.rpm)
+    need_box ultima-apps registry.fedoraproject.org/fedora-toolbox:latest
+    progress "Installing $name..."
+    distrobox enter ultima-apps -- sudo dnf install -y "$file" || fail "Couldn't install $name."
+    pkg=$(rpm -qp --qf '%{NAME}' "$file" 2>/dev/null)
+    for d in $(rpm -qlp "$file" 2>/dev/null | grep '^/usr/share/applications/.*\.desktop$'); do
+        distrobox enter ultima-apps -- distrobox-export --app "$d" >/dev/null 2>&1
+    done
+    say "${pkg:-$name} is installed. Find it in the start menu."
+    ;;
+
+*)
+    fail "Ultima doesn't know how to run $name yet." ;;
+esac

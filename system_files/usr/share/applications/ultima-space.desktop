@@ -1,0 +1,23 @@
+[Desktop Entry]
+Type=Application
+Name=Spaces
+GenericName=Work, Gaming and Study setups
+Comment=Switch between setups, each with its own apps, wallpaper and notification rules
+Exec=ultima-space
+Icon=preferences-desktop-activities
+Categories=System;Utility;
+Keywords=focus;work;gaming;study;activities;do not disturb;
+Actions=work;gaming;study;off;
+
+[Desktop Action work]
+Name=Work
+Exec=ultima-space work
+[Desktop Action gaming]
+Name=Gaming
+Exec=ultima-space gaming
+[Desktop Action study]
+Name=Study
+Exec=ultima-space study
+[Desktop Action off]
+Name=Focus off
+Exec=ultima-space --off

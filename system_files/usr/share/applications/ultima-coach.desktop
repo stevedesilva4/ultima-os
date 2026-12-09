@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Coach
+GenericName=Battery and speed coach
+Comment=See what's draining the battery or slowing the PC, and fix it in one tap
+Exec=ultima-coach
+Icon=battery-good
+Categories=System;Monitor;
+Keywords=battery;slow;speed;performance;power;memory;clean;

@@ -1,0 +1,8 @@
+[Unit]
+Description=Ultima Time Travel: save this hour's version of your files
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/ultima-timetravel snapshot --quiet
+Nice=19
+IOSchedulingClass=idle

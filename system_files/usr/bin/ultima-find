@@ -1,0 +1,337 @@
+#!/usr/bin/python3
+"""Ultima search that understands you. Everything stays on this PC.
+
+  ultima-find "photos from Mombasa"
+  ultima-find "the PDF John sent last week"
+  ultima-find "spreadsheets from March"     add --json for the assistant, --open to show
+                                             the results in Files
+
+It works out what kind of file you mean (PDF, photo, video, song, document...),
+when (today, last week, in March, 3 days ago...), where a photo was taken (from
+its location, matched against a list of the world's towns and cities), and who
+(names in the file name, its text, or the web address it was downloaded from).
+"""
+import datetime as dt
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HOME = Path(os.environ.get("ULTIMA_FIND_HOME", Path.home()))
+CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "ultima"
+CITIES = Path(os.environ.get("ULTIMA_CITIES", "/usr/share/ultima/cities.tsv"))
+SKIP_DIRS = {".cache", ".local", ".var", ".config", ".mozilla", "node_modules", ".git", "Steam", ".steam"}
+
+KINDS = {
+    "pdf": ({".pdf"}, r"\bpdfs?\b"),
+    "photo": ({".jpg", ".jpeg", ".png", ".heic", ".heif", ".webp", ".gif", ".dng", ".raw"},
+              r"\b(photos?|pictures?|pics?|images?|selfies?|screenshots?)\b"),
+    "video": ({".mp4", ".mkv", ".mov", ".webm", ".avi", ".3gp"}, r"\b(videos?|clips?|movies?|recordings?)\b"),
+    "music": ({".mp3", ".flac", ".m4a", ".ogg", ".opus", ".wav"}, r"\b(songs?|music|tracks?|audio|voice notes?)\b"),
+    "spreadsheet": ({".xlsx", ".xls", ".ods", ".csv"}, r"\b(spreadsheets?|excel|sheets?|budgets?)\b"),
+    "presentation": ({".pptx", ".ppt", ".odp", ".key"}, r"\b(presentations?|slides?|powerpoints?|decks?)\b"),
+    "document": ({".pdf", ".docx", ".doc", ".odt", ".rtf", ".txt", ".md", ".pages"},
+                 r"\b(documents?|docs?|word files?|letters?|essays?|reports?|cv|resume|notes?)\b"),
+    "archive": ({".zip", ".rar", ".7z", ".tar", ".gz"}, r"\b(zips?|archives?)\b"),
+    "app": ({".exe", ".msi", ".apk", ".appimage", ".deb", ".rpm"}, r"\b(installers?|apps?|programs?)\b"),
+}
+MONTHS = {m: i for i, m in enumerate(["january", "february", "march", "april", "may", "june", "july",
+                                      "august", "september", "october", "november", "december"], 1)}
+MONTHS.update({k[:3]: v for k, v in list(MONTHS.items())})
+FILLER = set("the a an my me find show get open where is are was were all any some that those these "
+             "which from in at of to for with by on i you please last this sent send gave shared got "
+             "received taken took made last week month year today yesterday ago days weeks recent "
+             "recently latest new old file files".split())
+SMALL_CITIES = """Mombasa\t-4.0435\t39.6682\tKE
+Nairobi\t-1.2864\t36.8172\tKE
+Kisumu\t-0.0917\t34.7680\tKE
+Nakuru\t-0.3031\t36.0800\tKE
+Eldoret\t0.5143\t35.2698\tKE
+Malindi\t-3.2192\t40.1169\tKE
+Diani\t-4.2797\t39.5947\tKE
+Lamu\t-2.2717\t40.9020\tKE
+Naivasha\t-0.7167\t36.4333\tKE
+Kampala\t0.3476\t32.5825\tUG
+Dar es Salaam\t-6.7924\t39.2083\tTZ
+Zanzibar\t-6.1659\t39.2026\tTZ
+Kigali\t-1.9441\t30.0619\tRW
+Addis Ababa\t9.0300\t38.7400\tET
+Lagos\t6.5244\t3.3792\tNG
+Johannesburg\t-26.2041\t28.0473\tZA
+Cape Town\t-33.9249\t18.4241\tZA
+Cairo\t30.0444\t31.2357\tEG
+Dubai\t25.2048\t55.2708\tAE
+London\t51.5072\t-0.1276\tGB
+Paris\t48.8566\t2.3522\tFR
+New York\t40.7128\t-74.0060\tUS
+Tokyo\t35.6762\t139.6503\tJP"""
+
+
+# ---------------------------------------------------------------- understanding
+def load_cities():
+    rows = {}
+    text = CITIES.read_text(encoding="utf-8") if CITIES.exists() else SMALL_CITIES
+    for line in text.splitlines():
+        parts = line.split("\t")
+        if len(parts) >= 3:
+            try:
+                name, lat, lon = parts[0], float(parts[1]), float(parts[2])
+            except ValueError:
+                continue
+            rows.setdefault(name.lower(), (name, lat, lon))
+    return rows
+
+
+def parse(query, today=None):
+    today = today or dt.date.today()
+    q = " " + query.lower() + " "
+    want = {"kinds": [], "exts": set(), "after": None, "before": None, "place": None,
+            "people": [], "words": [], "understood": []}
+    for kind, (exts, pat) in KINDS.items():
+        if re.search(pat, q) and not (kind == "document" and want["kinds"]):
+            want["kinds"].append(kind)
+            want["exts"] |= exts
+    m = re.search(r"\.([a-z0-9]{2,5})\b", q)
+    if m and not want["exts"]:
+        want["exts"] = {"." + m.group(1)}
+
+    # when
+    def span(a, b, label):
+        want["after"], want["before"] = a, b
+        want["understood"].append(label)
+    week_start = today - dt.timedelta(days=today.weekday())
+    if re.search(r"\btoday\b", q):
+        span(today, today, "today")
+    elif re.search(r"\byesterday\b", q):
+        span(today - dt.timedelta(1), today - dt.timedelta(1), "yesterday")
+    elif re.search(r"\blast week\b", q):
+        span(week_start - dt.timedelta(7), week_start - dt.timedelta(1), "last week")
+    elif re.search(r"\bthis week\b", q):
+        span(week_start, today, "this week")
+    elif re.search(r"\blast month\b", q):
+        first = today.replace(day=1)
+        prev_end = first - dt.timedelta(1)
+        span(prev_end.replace(day=1), prev_end, "last month")
+    elif re.search(r"\bthis month\b", q):
+        span(today.replace(day=1), today, "this month")
+    elif re.search(r"\blast year\b", q):
+        span(dt.date(today.year - 1, 1, 1), dt.date(today.year - 1, 12, 31), "last year")
+    elif re.search(r"\bthis year\b", q):
+        span(dt.date(today.year, 1, 1), today, "this year")
+    elif m := re.search(r"\b(\d+|a|one|two|three|few) (day|week|month)s? ago\b", q):
+        n = {"a": 1, "one": 1, "two": 2, "three": 3, "few": 3}.get(m.group(1)) or int(m.group(1))
+        days = n * {"day": 1, "week": 7, "month": 30}[m.group(2)]
+        d = today - dt.timedelta(days)
+        span(d - dt.timedelta(max(1, days // 4)), d + dt.timedelta(max(1, days // 4)), m.group(0).strip())
+    elif re.search(r"\b(recent|recently|latest|newest)\b", q):
+        span(today - dt.timedelta(14), today, "the last two weeks")
+    else:
+        for name, num in MONTHS.items():
+            if re.search(rf"\b(in|from|during)? ?{name}\b", q) and len(name) > 3 or re.search(rf"\b(in|from) {name}\b", q):
+                year = today.year if num <= today.month else today.year - 1
+                y = re.search(r"\b(19|20)\d\d\b", q)
+                year = int(y.group(0)) if y else year
+                end = (dt.date(year + (num == 12), num % 12 + 1, 1) - dt.timedelta(1))
+                span(dt.date(year, num, 1), end, f"{name.title()} {year}")
+                break
+        else:
+            if y := re.search(r"\b(19|20)\d\d\b", q):
+                yr = int(y.group(0))
+                span(dt.date(yr, 1, 1), dt.date(yr, 12, 31), str(yr))
+
+    # where (places), using the original capitalisation where it helps
+    cities = load_cities()
+    for m in re.finditer(r"\b(?:from|in|at|near|around|taken in)\s+([A-Za-z][\w'-]*(?:\s+(?:es\s+)?[A-Za-z][\w'-]*){0,2})", query):
+        words = m.group(1).split()
+        for n in range(len(words), 0, -1):
+            cand = " ".join(words[:n]).lower()
+            if cand in cities and cand not in MONTHS:
+                want["place"] = cities[cand]
+                want["understood"].append(f"taken near {cities[cand][0]}")
+                break
+        if want["place"]:
+            break
+
+    # who: "John sent", "from John", "John's"
+    place_words = set(want["place"][0].lower().split()) if want["place"] else set()
+    for pat in (r"\b([A-Z][a-z]+)\s+(?:sent|shared|gave|emailed|forwarded)\b", r"\bfrom\s+([A-Z][a-z]+)\b",
+                r"\b([A-Z][a-z]+)'s\b", r"\bby\s+([A-Z][a-z]+)\b"):
+        for m in re.finditer(pat, query):
+            name = m.group(1)
+            if name.lower() not in place_words and name.lower() not in MONTHS and name.lower() not in FILLER \
+                    and name not in want["people"]:
+                want["people"].append(name)
+    if want["people"]:
+        want["understood"].append("involving " + " and ".join(want["people"]))
+
+    # anything else is a keyword
+    taken = set(place_words) | {p.lower() for p in want["people"]}
+    for kind in want["kinds"]:
+        taken |= set(re.findall(r"[a-z]+", KINDS[kind][1]))
+    for w in re.findall(r"[a-z0-9][a-z0-9_-]+", q):
+        if w not in FILLER and w not in taken and w not in MONTHS and not re.fullmatch(r"(19|20)\d\d|\d+", w) \
+                and not re.fullmatch(KINDS.get(w, (None, "^$"))[1], w) and not any(
+                re.fullmatch(KINDS[k][1].replace(r"\b", ""), w) for k in KINDS):
+            want["words"].append(w)
+    if want["kinds"]:
+        want["understood"].insert(0, " or ".join(k + "s" if not k.endswith(("s", "ic")) else k for k in want["kinds"]))
+    if want["words"]:
+        want["understood"].append("mentioning " + ", ".join(want["words"]))
+    return want
+
+
+# ---------------------------------------------------------------- looking
+def walk():
+    for root, dirs, files in os.walk(HOME):
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS and not d.startswith(".")]
+        for f in files:
+            if not f.startswith("."):
+                yield Path(root) / f
+
+
+def origin(p):
+    out = []
+    for key in ("user.xdg.origin.url", "user.xdg.referrer.url", "user.xdg.origin.email"):
+        try:
+            out.append(os.getxattr(p, key).decode(errors="ignore"))
+        except OSError:
+            pass
+    return " ".join(out).lower()
+
+
+def content_hits(words):
+    """Files whose text mentions all the words, from Baloo (KDE's file index), if it runs."""
+    if not words or not shutil.which("baloosearch6"):
+        return None
+    r = subprocess.run(["baloosearch6", "-d", str(HOME), " ".join(words)], capture_output=True, text=True)
+    return {Path(line.strip()) for line in r.stdout.splitlines() if line.startswith("/")} if r.returncode == 0 else None
+
+
+def photo_info(paths):
+    """GPS and capture time for photos, via exiftool, cached by path and mtime."""
+    CACHE.mkdir(parents=True, exist_ok=True)
+    cfile = CACHE / "photo-info.json"
+    try:
+        cache = json.loads(cfile.read_text())
+    except (OSError, ValueError):
+        cache = {}
+    todo = [p for p in paths if cache.get(str(p), {}).get("m") != int(p.stat().st_mtime)]
+    if todo and shutil.which("exiftool"):
+        for i in range(0, len(todo), 200):
+            chunk = todo[i:i + 200]
+            r = subprocess.run(["exiftool", "-n", "-json", "-GPSLatitude", "-GPSLongitude", "-DateTimeOriginal",
+                                *map(str, chunk)], capture_output=True, text=True)
+            try:
+                for e in json.loads(r.stdout or "[]"):
+                    p = Path(e["SourceFile"])
+                    cache[str(p)] = {"m": int(p.stat().st_mtime), "lat": e.get("GPSLatitude"),
+                                     "lon": e.get("GPSLongitude"), "t": e.get("DateTimeOriginal")}
+            except (ValueError, OSError):
+                pass
+    try:
+        cfile.write_text(json.dumps(cache))
+    except OSError:
+        pass
+    return cache
+
+
+def km(a, b):
+    la1, lo1, la2, lo2 = map(math.radians, (a[0], a[1], b[0], b[1]))
+    h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+    return 6371 * 2 * math.asin(math.sqrt(h))
+
+
+def search(query, limit=50):
+    want = parse(query)
+    files = [p for p in walk() if not want["exts"] or p.suffix.lower() in want["exts"]]
+    if want["place"] and not want["exts"]:
+        files = [p for p in files if p.suffix.lower() in KINDS["photo"][0] | KINDS["video"][0]]
+    info = photo_info([p for p in files if p.suffix.lower() in KINDS["photo"][0] | {".mp4", ".mov"}]) \
+        if want["place"] or (want["after"] and any(k == "photo" for k in want["kinds"])) else {}
+    text_hits = content_hits(want["people"] + want["words"])
+    results = []
+    for p in files:
+        try:
+            st = p.stat()
+        except OSError:
+            continue
+        meta = info.get(str(p), {})
+        when = dt.datetime.fromtimestamp(st.st_mtime)
+        if meta.get("t"):
+            try:
+                when = dt.datetime.strptime(meta["t"][:19], "%Y:%m:%d %H:%M:%S")
+            except ValueError:
+                pass
+        if want["after"] and not (want["after"] <= when.date() <= want["before"]):
+            continue
+        why = []
+        if want["place"]:
+            if meta.get("lat") is None:
+                continue
+            d = km((meta["lat"], meta["lon"]), want["place"][1:])
+            if d > 40:
+                continue
+            why.append(f"taken {d:.0f} km from {want['place'][0]}" if d >= 2 else f"taken in {want['place'][0]}")
+        name = p.name.lower()
+        src = origin(p)
+        for person in want["people"]:
+            pl = person.lower()
+            if pl in name:
+                why.append(f"{person} in the name")
+            elif pl in src:
+                why.append(f"downloaded from {person}")
+            elif text_hits is not None and p in text_hits:
+                why.append(f"mentions {person}")
+            else:
+                break
+        else:
+            missing = [w for w in want["words"] if w not in name and w not in str(p.parent).lower()
+                       and not (text_hits is not None and p in text_hits)]
+            if missing:
+                continue
+            results.append({"path": str(p), "name": p.name, "when": when.strftime("%-d %b %Y %H:%M"),
+                            "ts": when.timestamp(), "why": ", ".join(why)})
+    results.sort(key=lambda r: -r["ts"])
+    return want, results[:limit]
+
+
+def show_in_files(results):
+    d = CACHE / "search-results"
+    shutil.rmtree(d, ignore_errors=True)
+    d.mkdir(parents=True)
+    for r in results:
+        link = d / r["name"]
+        n = 1
+        while link.exists():
+            link = d / f"{Path(r['name']).stem} ({n}){Path(r['name']).suffix}"
+            n += 1
+        link.symlink_to(r["path"])
+    subprocess.Popen(["xdg-open", str(d)])
+
+
+def main(argv):
+    args = [a for a in argv if not a.startswith("--")]
+    if not args:
+        print(__doc__)
+        return 1
+    query = " ".join(args)
+    want, results = search(query)
+    summary = ", ".join(want["understood"]) or "files matching your words"
+    if "--json" in argv:
+        print(json.dumps({"understood": summary, "count": len(results),
+                          "results": [{k: v for k, v in r.items() if k != "ts"} for r in results]}))
+    else:
+        print(f"Looking for {summary}: {len(results)} found")
+        for r in results[:20]:
+            print(f"  {r['when']:>17}  {r['path']}" + (f"   ({r['why']})" if r["why"] else ""))
+    if "--open" in argv and results:
+        show_in_files(results)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

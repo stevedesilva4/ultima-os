@@ -335,6 +335,67 @@ class Actions:
                 pass
         return ", ".join(parts)
 
+    # ---- Signature features: each one is its own command, so it also works without the assistant
+    def _tool_json(self, *cmd):
+        if self.dry_run:
+            return None, "would run: " + " ".join(cmd)
+        try:
+            out = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+            return json.loads(out.stdout), None
+        except (OSError, ValueError, subprocess.TimeoutExpired) as e:
+            return None, f"{cmd[0]} didn't answer ({e.__class__.__name__})"
+
+    def switch_space(self, space):
+        if space.lower() in ("off", "none", "focus off"):
+            return self._run("ultima-space", "--off")
+        return self._run("ultima-space", space)
+
+    def find_files(self, query, show=False):
+        data, err = self._tool_json("ultima-find", query, "--json", *(["--open"] if show else []))
+        if err:
+            return err
+        if not data["count"]:
+            return f"I looked for {data['understood']} and found nothing."
+        top = "; ".join(f"{r['name']} ({r['when']}{', ' + r['why'] if r['why'] else ''})" for r in data["results"][:5])
+        more = f" and {data['count'] - 5} more" if data["count"] > 5 else ""
+        return f"Found {data['count']} for {data['understood']}: {top}{more}" + (" (shown in Files)" if show else "")
+
+    def restore_version(self, path, when="latest"):
+        return self.time_travel(path, when)
+
+    def time_travel(self, path, when="list"):
+        target = str((self.home / path).expanduser()) if not path.startswith("/") else path
+        if when == "list":
+            data, err = self._tool_json("ultima-timetravel", "list", target, "--json")
+            if err:
+                return err
+            if not data:
+                return f"There are no earlier versions of {Path(target).name} yet."
+            return f"{Path(target).name} can go back to: " + ", ".join(v["label"] for v in data[:8])
+        return self._run("ultima-timetravel", "restore", target, when)
+
+    def speed_coach(self):
+        data, err = self._tool_json("ultima-coach", "--report", "--json")
+        if err:
+            return err
+        busy = [f"{a['app']} {a['cpu']:.0f}%" for a in data["top_apps"] if a["cpu"] >= 1][:3]
+        bat = data.get("battery")
+        parts = [f"battery {bat['percent']}% {bat['status'].lower()}" if bat else None,
+                 f"memory {data['memory']['used_gb']} of {data['memory']['total_gb']} GB",
+                 "busiest: " + (", ".join(busy) if busy else "nothing much")]
+        fixes = "; ".join(f"{f['title']} ({f['why']}) [fix id {f['id']}]" for f in data["fixes"])
+        return ", ".join(x for x in parts if x) + (f". Suggested fixes: {fixes}" if fixes else ". Nothing needs fixing.")
+
+    def apply_fix(self, fix_id):
+        return self._run("ultima-coach", "--fix", fix_id)
+
+    def send_to_phone(self, what="clipboard"):
+        return self._run("ultima-handoff", "send", what)
+
+    def run_file(self, path):
+        target = str((self.home / path).expanduser()) if not path.startswith("/") else path
+        return self._run("ultima-run", target)
+
 
 TOOLS = [
     ("set_layout", "Switch the desktop layout: ultima (centered taskbar, like Windows 12), "
@@ -356,6 +417,22 @@ TOOLS = [
     ("show_desktop", "Minimise every window to show the desktop.", {}, False),
     ("system_status", "Report memory, disk, load and battery.", {}, False),
     ("undo_last", "Undo the changes made by the user's previous request.", {}, False),
+    ("switch_space", "Switch to a Space: work, gaming or study (each has its own apps, wallpaper, "
+     "notification rules and power mode), or off to end focus mode.", {"space": {"type": "string"}}, False),
+    ("find_files", "Search this PC's files from a plain description, e.g. 'the PDF John sent last week' or "
+     "'photos from Mombasa'. Set show to open the results in Files.",
+     {"query": {"type": "string"}, "show": {"type": "boolean"}}, False),
+    ("time_travel", "List the earlier versions of a file or folder in the home folder (Time Travel).",
+     {"path": {"type": "string"}}, False),
+    ("restore_version", "Put a file or folder back as it was: when is a version id from time_travel, or "
+     "'latest' for the most recent saved version. The current version is saved first.",
+     {"path": {"type": "string"}, "when": {"type": "string"}}, True),
+    ("speed_coach", "Check what is draining the battery or slowing the PC, with suggested fixes.", {}, False),
+    ("apply_fix", "Apply one fix suggested by speed_coach, by its fix id.", {"fix_id": {"type": "string"}}, True),
+    ("send_to_phone", "Send a file, a link, or the clipboard ('clipboard') to the user's paired phone.",
+     {"what": {"type": "string"}}, False),
+    ("run_file", "Install or run an app file: Windows .exe/.msi, Android .apk, .AppImage, .deb or .rpm.",
+     {"path": {"type": "string"}}, True),
     ("remember", "Remember a preference or fact about the user for later requests.",
      {"fact": {"type": "string"}}, False),
     ("forget", "Forget remembered notes that mention a word.", {"about": {"type": "string"}}, False),
@@ -431,11 +508,34 @@ def rule_plan(text):
     m = re.search(r"\b(?:open|launch|start|run)\s+(?:the\s+|my\s+)?([a-z0-9+ .-]+?)(?:\s+and\b|,|$)", text.lower().strip())
     if m and not has(r"\binstall"):
         add("open_app", name=m.group(1).strip())
+    m = re.search(r"\b(work|gaming|game|study|school)\b\s*(?:space|mode)\b|\b(?:switch to|go to|start|time for)\s+(work|gaming|games|study|studying)\b", q)
+    if m:
+        sp = (m.group(1) or m.group(2))
+        add("switch_space", space={"game": "gaming", "games": "gaming", "school": "study", "studying": "study"}.get(sp, sp))
+    if has(r"focus (mode )?off|end focus|stop focus"):
+        add("switch_space", space="off")
+    if has(r"\b(find|where is|where are|search( for)?|look for|show me)\b") and not has(r"\b(install|open the app)\b") \
+            and not has(r"versions?|time travel|in time"):
+        fm = re.search(r"\b(?:find|search(?: for)?|look for|where (?:is|are)|show me)\s+(.+)", text.strip(), re.I)
+        qtext = fm.group(1) if fm else text.strip()
+        add("find_files", query=qtext, show=bool(has(r"\bshow\b")))
+    if has(r"\b(battery|draining|drain|slow|sluggish|lag|laggy|hot|fan|speed ?up|faster)\b"):
+        add("speed_coach")
+    if has(r"\b(send|share)\b.*\b(phone|mobile)\b"):
+        add("send_to_phone", what="clipboard")
+    m = re.search(r"(\S+\.(?:apk|appimage|deb|rpm))\b", text, re.I)
+    if m:
+        add("run_file", path=m.group(1))
+    m = re.search(r"\b(?:earlier|older|previous|old) versions? of\s+(\S+)", text, re.I) or \
+        re.search(r"\b(?:go back in time|time travel)(?: (?:for|on|with))?\s+(\S+)", text, re.I)
+    if m:
+        add("time_travel", path=m.group(1))
     if has(r"show (the )?desktop|minimi[sz]e (all|every)|hide (all|every)"):
         add("show_desktop")
-    if has(r"\b(memory|ram|cpu|battery|storage|slow)\b|disk space|how is my (pc|computer)") and not has(r"\bremember\b"):
+    if has(r"\b(memory|ram|cpu|storage)\b|disk space|how is my (pc|computer)") and not has(r"\bremember\b") \
+            and not has(r"\b(battery|slow|drain)"):
         add("system_status")
-    if has(r"\b(undo|revert|put it back|change it back|go back)\b"):
+    if has(r"\b(undo|revert|put it back|change it back|go back)\b") and not has(r"in time|versions?|time travel"):
         return [("undo_last", {})]
     m = re.match(r"\s*(?:please\s+)?remember(?: that)?\s+(.+)", text, re.I)
     if m:
@@ -608,6 +708,15 @@ DESCRIBE = {
     "undo_last": lambda a: "Undo the last request",
     "remember": lambda a: f"Remember: {a.get('fact')}",
     "forget": lambda a: f"Forget notes about {a.get('about')}",
+    "switch_space": lambda a: "Turn focus mode off" if str(a.get("space", "")).lower() in ("off", "none")
+    else f"Switch to the {str(a.get('space', '')).title()} space",
+    "find_files": lambda a: f"Search for {a.get('query')}",
+    "time_travel": lambda a: f"Look for earlier versions of {a.get('path')}",
+    "restore_version": lambda a: f"Put {a.get('path')} back as it was ({a.get('when') or 'latest'})",
+    "speed_coach": lambda a: "Check what's using the battery and slowing the PC",
+    "apply_fix": lambda a: f"Apply the fix {a.get('fix_id')}",
+    "send_to_phone": lambda a: f"Send {a.get('what') or 'the clipboard'} to your phone",
+    "run_file": lambda a: f"Install and run {a.get('path')} in its own sandbox",
 }
 
 

@@ -6,7 +6,9 @@ set -ouex pipefail
 ### Files: wallpapers, Plasma themes and layouts, services, scripts
 cp -avf /ctx/system_files/. /
 chmod 0755 /usr/bin/ultima-layout /usr/bin/ultima-flatpak-setup /usr/bin/ultima-welcome \
-    /usr/bin/ultima-assistant /usr/bin/ultima-ai-setup /usr/bin/ultima-exe /usr/bin/ultima-hw-tune
+    /usr/bin/ultima-assistant /usr/bin/ultima-ai-setup /usr/bin/ultima-exe /usr/bin/ultima-hw-tune \
+    /usr/bin/ultima-space /usr/bin/ultima-timetravel /usr/bin/ultima-run /usr/bin/ultima-coach \
+    /usr/bin/ultima-handoff /usr/bin/ultima-find
 
 ### Branding: the name shown in Settings, the boot menu and `fastfetch`
 sed -i \
@@ -44,6 +46,9 @@ dnf5 install -y --skip-unavailable \
     gamescope gamemode mangohud \
     fastfetch \
     libva-intel-driver thermald \
+    python3-dbus rsync perl-Image-ExifTool \
+    waydroid distrobox \
+    kde-connect \
     kdialog \
     kvantum \
     rsms-inter-fonts \
@@ -88,6 +93,30 @@ if [ -d /usr/share/plymouth/themes/spinner ]; then
     chmod 0600 "/usr/lib/modules/$KVER/initramfs.img"
 fi
 
+### Universal search: towns and cities of the world (GeoNames, CC BY 4.0), so
+# "photos from Mombasa" can be matched against where a photo was taken.
+if curl -fsSL --retry 3 -o /tmp/cities.zip https://download.geonames.org/export/dump/cities15000.zip; then
+    python3 - <<'PY'
+import zipfile
+rows = []
+with zipfile.ZipFile("/tmp/cities.zip") as z:
+    for line in z.read("cities15000.txt").decode("utf-8").splitlines():
+        f = line.split("\t")
+        rows.append((int(f[14] or 0), f"{f[1]}\t{f[4]}\t{f[5]}\t{f[8]}"))
+        if f[2] != f[1]:
+            rows.append((int(f[14] or 0), f"{f[2]}\t{f[4]}\t{f[5]}\t{f[8]}"))
+rows.sort(key=lambda r: -r[0])   # bigger places win when names repeat
+open("/usr/share/ultima/cities.tsv", "w", encoding="utf-8").write("\n".join(r[1] for r in rows) + "\n")
+PY
+    rm -f /tmp/cities.zip
+    echo "cities: $(wc -l < /usr/share/ultima/cities.tsv)"
+else
+    echo "WARNING: city list not downloaded; search uses its small built-in list"
+fi
+
+### Handoff: let phones running KDE Connect reach this PC
+firewall-offline-cmd --add-service=kdeconnect 2>/dev/null || true
+
 ### Icons and app menus pick up the new files
 gtk-update-icon-cache -f /usr/share/icons/hicolor 2>/dev/null || true
 
@@ -98,3 +127,5 @@ systemctl enable ultima-flatpak-setup.service
 # (Ollama itself is a quadlet in /usr/share/containers/systemd and starts on its own)
 systemctl enable ultima-ai-setup.service
 systemctl enable ultima-hw-tune.service
+# Time Travel: save a version of each user's files every hour
+systemctl --global enable ultima-timetravel.timer

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Service
+MimeType=all/allfiles;
+Actions=sendToPhone;
+X-KDE-Priority=TopLevel
+
+[Desktop Action sendToPhone]
+Name=Send to my phone
+Icon=smartphone
+Exec=ultima-handoff send %f

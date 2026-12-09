@@ -1,0 +1,5 @@
+{"name": "Study", "icon": "accessories-dictionary", "description": "Notes and the browser, no distractions, apps like Discord and Steam closed.",
+ "wallpaper": "/usr/share/wallpapers/Ultima/contents/images/3840x2160.jpg",
+ "theme": "light", "apps": ["com.google.Chrome", "md.obsidian.Obsidian"],
+ "close": ["com.valvesoftware.Steam", "com.discordapp.Discord", "steam", "discord"],
+ "quiet": "all", "power": "power-saver"}

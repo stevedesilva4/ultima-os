@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Service
+MimeType=all/all;
+Actions=goBack;
+X-KDE-Priority=TopLevel
+
+[Desktop Action goBack]
+Name=Go back in time…
+Icon=document-revert
+Exec=ultima-timetravel gui %f

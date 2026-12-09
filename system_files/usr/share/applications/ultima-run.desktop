@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Run Anything
+Comment=Install and run Android, AppImage, .deb and .rpm apps, each in its own sandbox
+Exec=ultima-run %f
+Icon=system-run
+MimeType=application/vnd.android.package-archive;application/vnd.appimage;application/x-iso9660-appimage;application/vnd.debian.binary-package;application/x-deb;application/x-rpm;application/x-redhat-package-manager;
+NoDisplay=true

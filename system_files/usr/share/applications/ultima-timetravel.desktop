@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Time Travel
+GenericName=Rewind files or the whole PC
+Comment=Bring back an earlier version of a file, a folder or the whole system
+Exec=ultima-timetravel gui
+Icon=document-revert
+Categories=System;Utility;
+Keywords=backup;restore;history;undo;snapshot;rollback;

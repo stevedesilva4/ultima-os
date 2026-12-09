@@ -1,0 +1,4 @@
+{"name": "Gaming", "icon": "input-gaming", "description": "Steam and Discord, full performance, no notifications.",
+ "wallpaper": "/usr/share/wallpapers/Ultima/contents/images_dark/3840x2160.jpg",
+ "theme": "dark", "apps": ["com.valvesoftware.Steam", "com.discordapp.Discord"],
+ "quiet": "all", "power": "performance"}

@@ -1,0 +1,188 @@
+#!/usr/bin/python3
+"""Ultima Spaces: one click to switch between Work, Gaming and Study.
+
+Each space is a Plasma Activity with its own windows, plus its own wallpaper,
+light or dark look, apps, notification rules and power mode.
+
+  ultima-space                 pick a space from a menu
+  ultima-space work            switch to Work (also: gaming, study, or any custom space)
+  ultima-space --list          list spaces (add --json for the panel and assistant)
+  ultima-space --current       print the current space
+  ultima-space --off           leave focus mode: notifications back on, balanced power
+
+Spaces are JSON files in /usr/share/ultima/spaces; a file with the same name in
+~/.config/ultima/spaces replaces it, and new files there add spaces. Keys:
+  name, icon, description, wallpaper, theme (light|dark), apps (Flatpak IDs or
+  .desktop names to open), close (apps to quit), quiet (all|mostly|off),
+  power (performance|balanced|power-saver)
+"""
+import json
+import os
+import signal
+import subprocess
+import sys
+from pathlib import Path
+
+SYSTEM_DIR = Path(os.environ.get("ULTIMA_SPACES_DIR", "/usr/share/ultima/spaces"))
+USER_DIR = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "ultima/spaces"
+STATE_DIR = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "ultima"
+STATE = STATE_DIR / "space.json"
+
+
+def spaces():
+    found = {}
+    for d in (SYSTEM_DIR, USER_DIR):
+        for f in sorted(d.glob("*.json")) if d.is_dir() else []:
+            try:
+                found[f.stem] = {"id": f.stem, **json.loads(f.read_text())}
+            except ValueError:
+                print(f"skipping {f}: not valid JSON", file=sys.stderr)
+    return found
+
+
+def run(*cmd, wait=True):
+    try:
+        if wait:
+            return subprocess.run(cmd, capture_output=True, text=True, timeout=30).returncode == 0
+        subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        return True
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def activities():
+    """The Plasma activity manager over D-Bus, or None outside Plasma."""
+    try:
+        import dbus
+        obj = dbus.SessionBus().get_object("org.kde.ActivityManager", "/ActivityManager/Activities")
+        return dbus.Interface(obj, "org.kde.ActivityManager.Activities")
+    except Exception:  # no dbus module or no Plasma session
+        return None
+
+
+def switch_activity(space):
+    am = activities()
+    if not am:
+        return False
+    try:
+        aid = next((a for a in am.ListActivities() if am.ActivityName(a) == space["name"]), None)
+        if not aid:
+            aid = am.AddActivity(space["name"])
+            if space.get("icon"):
+                am.SetActivityIcon(aid, space["icon"])
+        return bool(am.SetCurrentActivity(aid))
+    except Exception:
+        return False
+
+
+def quiet(level):
+    """Do Not Disturb lasts while a small background process holds it."""
+    pidfile = STATE_DIR / "space-quiet.pid"
+    try:
+        os.kill(int(pidfile.read_text()), signal.SIGTERM)
+    except (OSError, ValueError):
+        pass
+    pidfile.unlink(missing_ok=True)
+    if level in ("all", "mostly"):
+        run(sys.executable, __file__, "--hold-quiet", wait=False)
+
+
+def hold_quiet():
+    import dbus
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    (STATE_DIR / "space-quiet.pid").write_text(str(os.getpid()))
+    n = dbus.Interface(dbus.SessionBus().get_object("org.freedesktop.Notifications",
+                                                    "/org/freedesktop/Notifications"),
+                       "org.freedesktop.Notifications")
+    n.Inhibit("ultima-space", "Focus mode for your space", dbus.Dictionary({}, signature="sv"))
+    signal.pause()   # Plasma lifts Do Not Disturb when this process exits
+
+
+def open_app(app):
+    if run("flatpak", "info", app):
+        return run("flatpak", "run", app, wait=False)
+    return run("kstart", "--application", app, wait=False) or run("gtk-launch", app, wait=False)
+
+
+def close_app(app):
+    if not run("flatpak", "kill", app):
+        run("pkill", "-x", app)
+
+
+def apply(space):
+    done = []
+    if switch_activity(space):
+        done.append("switched desktop")
+    if space.get("wallpaper") and Path(space["wallpaper"]).exists():
+        run("plasma-apply-wallpaperimage", space["wallpaper"]) and done.append("wallpaper")
+    scheme = {"dark": "BreezeDark", "light": "BreezeLight"}.get(space.get("theme"))
+    if scheme:
+        run("plasma-apply-colorscheme", scheme) and done.append(f"{space['theme']} look")
+    for app in space.get("close", []):
+        close_app(app)
+    level = space.get("quiet", "off")
+    quiet(level)
+    done.append({"all": "notifications paused", "mostly": "only urgent notifications",
+                 "off": "notifications on"}.get(level, "notifications on"))
+    if space.get("power"):
+        run("powerprofilesctl", "set", space["power"]) and done.append(f"{space['power']} power")
+    opened = [a for a in space.get("apps", []) if open_app(a)]
+    if opened:
+        done.append(f"opened {len(opened)} app(s)")
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    STATE.write_text(json.dumps({"space": space["id"]}))
+    return f"{space['name']} space: " + ", ".join(done)
+
+
+def current():
+    try:
+        return json.loads(STATE.read_text()).get("space")
+    except (OSError, ValueError):
+        return None
+
+
+def main(argv):
+    all_spaces = spaces()
+    if argv[:1] == ["--hold-quiet"]:
+        return hold_quiet()
+    if argv[:1] == ["--list"]:
+        if "--json" in argv:
+            print(json.dumps({"current": current(), "spaces": list(all_spaces.values())}))
+        else:
+            for k, s in all_spaces.items():
+                print(f"{'*' if k == current() else ' '} {k:10} {s.get('description', '')}")
+        return 0
+    if argv[:1] == ["--current"]:
+        print(current() or "none")
+        return 0
+    if argv[:1] == ["--off"]:
+        quiet("off")
+        run("powerprofilesctl", "set", "balanced")
+        STATE.unlink(missing_ok=True)
+        print("Focus mode off: notifications are back and power is balanced.")
+        return 0
+    if not argv:
+        items = []
+        for k, s in all_spaces.items():
+            items += [k, f"{s['name']}: {s.get('description', '')}"]
+        pick = subprocess.run(["kdialog", "--title", "Spaces", "--menu", "Switch to a space", *items,
+                               "focus-off", "Focus off: notifications back on"],
+                              capture_output=True, text=True)
+        if pick.returncode != 0:
+            return 0
+        argv = [pick.stdout.strip()]
+        if argv == ["focus-off"]:
+            return main(["--off"])
+    key = argv[0].lower()
+    space = all_spaces.get(key) or next((s for s in all_spaces.values() if s["name"].lower() == key), None)
+    if not space:
+        print(f"No space called {argv[0]}. Spaces: {', '.join(all_spaces)}", file=sys.stderr)
+        return 1
+    msg = apply(space)
+    print(msg)
+    run("notify-send", "-a", "Ultima Spaces", "-i", space.get("icon", "preferences-desktop"), msg)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

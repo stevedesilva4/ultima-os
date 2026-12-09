@@ -1,0 +1,293 @@
+#!/usr/bin/python3
+"""Ultima Time Travel: rewind a file, a folder or the whole PC.
+
+Every hour Ultima keeps a copy of what changed in your home folder. Copies of
+unchanged files take no extra space (they are hard links, and the first copy
+is a free reflink on Btrfs). Recent hours are all kept, then one a day for a
+month, then one a week for six months. If the disk gets low, the oldest go first.
+
+  ultima-timetravel snapshot          take one now (the hourly timer does this)
+  ultima-timetravel list [PATH]       times you can go back to (for PATH: only when it changed)
+  ultima-timetravel restore PATH TIME put PATH back as it was at TIME (a list entry, or "latest")
+  ultima-timetravel gui [PATH...]     pick a time with the timeline (right-click › Go back in time)
+  ultima-timetravel system            go back to the previous version of the whole system
+  add --json to list for machine-readable output
+"""
+import datetime as dt
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HOME = Path(os.environ.get("ULTIMA_TT_HOME", Path.home()))
+STORE = Path(os.environ.get("ULTIMA_TT_STORE", HOME / ".local/share/ultima/timeline"))
+FMT = "%Y-%m-%dT%H-%M-%S"
+EXCLUDE = [
+    ".cache/", ".local/share/ultima/timeline/", ".local/share/Trash/", ".local/share/containers/",
+    ".local/share/flatpak/", ".local/share/Steam/", ".var/app/*/cache/",
+    ".var/app/com.valvesoftware.Steam/", ".local/share/waydroid/", ".ollama/", "*.iso", "*.qcow2",
+]
+MAX_FILE = "2G"
+MIN_FREE = 0.10   # keep at least 10% of the disk free
+
+
+def snapshots():
+    if not STORE.is_dir():
+        return []
+    out = []
+    for d in STORE.iterdir():
+        try:
+            out.append((dt.datetime.strptime(d.name, FMT), d))
+        except ValueError:
+            pass
+    return sorted(out)
+
+
+def free_fraction(path):
+    u = shutil.disk_usage(path)
+    return u.free / u.total
+
+
+def is_btrfs(path):
+    try:
+        return subprocess.run(["stat", "-f", "-c", "%T", str(path)], capture_output=True,
+                              text=True).stdout.strip() == "btrfs"
+    except OSError:
+        return False
+
+
+def human(when, now=None):
+    now = now or dt.datetime.now()
+    days = (now.date() - when.date()).days
+    t = when.strftime("%H:%M")
+    if days == 0:
+        return f"Today {t}"
+    if days == 1:
+        return f"Yesterday {t}"
+    if days < 7:
+        return when.strftime("%A ") + t
+    return when.strftime("%-d %b %Y ") + t
+
+
+def prune(now=None):
+    """Keep: everything from the last 24 h, one a day for 30 days, one a week for 26 weeks."""
+    now = now or dt.datetime.now()
+    keep, seen_days, seen_weeks = set(), set(), set()
+    for when, d in reversed(snapshots()):
+        age = now - when
+        if age <= dt.timedelta(hours=24):
+            keep.add(d)
+        elif age <= dt.timedelta(days=30) and when.date() not in seen_days:
+            seen_days.add(when.date())
+            keep.add(d)
+        elif age <= dt.timedelta(weeks=26) and when.isocalendar()[:2] not in seen_weeks:
+            seen_weeks.add(when.isocalendar()[:2])
+            keep.add(d)
+    removed = 0
+    for _, d in snapshots():
+        if d not in keep:
+            shutil.rmtree(d, ignore_errors=True)
+            removed += 1
+    return removed
+
+
+def snapshot(quiet=False):
+    STORE.mkdir(parents=True, exist_ok=True)
+    prune()
+    while free_fraction(STORE) < MIN_FREE and len(snapshots()) > 1:
+        shutil.rmtree(snapshots()[0][1], ignore_errors=True)
+    if free_fraction(STORE) < MIN_FREE:
+        msg = "Time Travel skipped this hour: the disk is almost full."
+        print(msg)
+        return 1
+    now = dt.datetime.now()
+    dest = STORE / now.strftime(FMT)
+    if dest.exists():
+        return 0
+    tmp = STORE / (".incoming-" + now.strftime(FMT))
+    shutil.rmtree(tmp, ignore_errors=True)
+    prev = snapshots()[-1][1] if snapshots() else None
+    excl = [f"--exclude=/{e}" if "/" in e.rstrip("/") or e.endswith("/") else f"--exclude={e}" for e in EXCLUDE]
+    if prev is None and is_btrfs(STORE):
+        # First copy on Btrfs: reflinks share the data, so it takes no space until files change.
+        tmp.mkdir()
+        subprocess.run(["cp", "-a", "--reflink=always", f"{HOME}/.", str(tmp)], stderr=subprocess.DEVNULL)
+        cmd = ["rsync", "-a", "--delete", "--delete-excluded", "--max-size=" + MAX_FILE, *excl, f"{HOME}/", f"{tmp}/"]
+    else:
+        cmd = ["rsync", "-a", "--delete", "--max-size=" + MAX_FILE, *excl]
+        if prev:
+            cmd.append(f"--link-dest={prev}")
+        cmd += [f"{HOME}/", f"{tmp}/"]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    if r.returncode not in (0, 23, 24):   # 23/24: some files vanished or were unreadable; fine
+        shutil.rmtree(tmp, ignore_errors=True)
+        print("Time Travel could not save this hour: " + r.stderr.strip()[-300:], file=sys.stderr)
+        return 1
+    tmp.rename(dest)
+    if not quiet:
+        print(f"Saved {human(now)}")
+    return 0
+
+
+def rel(path):
+    p = Path(path).expanduser().absolute()
+    try:
+        return p.relative_to(HOME)
+    except ValueError:
+        raise SystemExit(f"Time Travel covers your home folder; {p} is outside it.")
+
+
+def signature(p):
+    """Cheap change check: files by size+mtime, folders by the same over their contents."""
+    if p.is_file():
+        s = p.stat()
+        return (s.st_size, int(s.st_mtime))
+    if p.is_dir():
+        items = []
+        for f in sorted(p.rglob("*")):
+            if f.is_file():
+                s = f.stat()
+                items.append((str(f.relative_to(p)), s.st_size, int(s.st_mtime)))
+        return hash(tuple(items))
+    return None
+
+
+def versions(path=None):
+    """Snapshots, newest first. For a path: only those where it differs from the newer one."""
+    out, last = [], object()
+    for when, d in reversed(snapshots()):
+        if path is None:
+            out.append((when, d))
+            continue
+        p = d / rel(path)
+        if not p.exists():
+            continue
+        sig = signature(p)
+        if sig != last:
+            out.append((when, d))
+            last = sig
+    return out
+
+
+def find_version(path, at):
+    vs = versions(path)
+    if not vs:
+        raise SystemExit("No earlier versions found.")
+    if at == "latest":
+        return vs[0]
+    for when, d in vs:
+        if d.name == at or human(when) == at:
+            return when, d
+    raise SystemExit(f"No version at {at}. Run: ultima-timetravel list {path}")
+
+
+def restore(path, at):
+    target = Path(path).expanduser().absolute()
+    when, d = find_version(target, at)
+    src = d / rel(target)
+    snapshot(quiet=True)            # so the restore itself can be undone
+    if src.is_dir():
+        target.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["rsync", "-a", "--delete", f"{src}/", f"{target}/"], check=True)
+    else:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, target)
+    return f"{target.name} is back to how it was {human(when).lower() if human(when).startswith(('Today', 'Yesterday')) else 'on ' + human(when)}."
+
+
+def kdialog(*args):
+    r = subprocess.run(["kdialog", "--title", "Time Travel", *args], capture_output=True, text=True)
+    return r.returncode, r.stdout.strip()
+
+
+def gui(paths):
+    if not paths:
+        code, picked = kdialog("--getexistingdirectory", str(HOME))
+        if code:
+            return 0
+        paths = [picked]
+    target = Path(paths[0]).expanduser().absolute()
+    vs = versions(target)
+    if not vs:
+        kdialog("--sorry", f"There are no earlier versions of {target.name} yet.\n"
+                "Ultima saves your files every hour, so check back later.")
+        return 0
+    # The timeline: newest first, oldest at the end
+    items = []
+    for i, (when, d) in enumerate(vs):
+        items += [str(i), f"{human(when)}{'   (latest)' if i == 0 else ''}"]
+    code, pick = kdialog("--menu", f"Go back in time: {target.name}\nPick a moment. "
+                         "Your current version is saved first, so you can always come back.", *items)
+    if code:
+        return 0
+    when, d = vs[int(pick)]
+    src = d / rel(target)
+    code, action = kdialog("--menu", f"{target.name} at {human(when)}",
+                           "restore", "Put it back the way it was then",
+                           "copy", "Keep both: restore it next to the current one",
+                           "look", "Just look at it")
+    if code:
+        return 0
+    if action == "look":
+        subprocess.Popen(["xdg-open", str(src)])
+        return 0
+    if action == "copy":
+        stamp = when.strftime("%Y-%m-%d %H.%M")
+        dest = target.with_name(f"{target.stem} ({stamp}){target.suffix}")
+        (shutil.copytree if src.is_dir() else shutil.copy2)(src, dest)
+        kdialog("--msgbox", f"Saved as {dest.name}")
+        return 0
+    kdialog("--passivepopup", restore(target, d.name), "5")
+    return 0
+
+
+def system_rollback():
+    status = subprocess.run(["bootc", "status", "--format=json"], capture_output=True, text=True)
+    try:
+        st = json.loads(status.stdout)["status"]
+        when = (st.get("rollback") or {}).get("image", {}).get("timestamp", "")
+    except (ValueError, KeyError, TypeError):
+        when = ""
+    code, _ = kdialog("--warningyesno",
+                      "Go back to the previous version of the whole system?\n"
+                      f"{'It is from ' + when[:16].replace('T', ' ') + '. ' if when else ''}"
+                      "Your files and apps stay as they are. The PC restarts into it, "
+                      "and you can move forward again later with Update.")
+    if code:
+        return 0
+    r = subprocess.run(["pkexec", "bootc", "rollback"])
+    if r.returncode == 0 and kdialog("--yesno", "Done. Restart now?")[0] == 0:
+        subprocess.run(["systemctl", "reboot"])
+    return r.returncode
+
+
+def main(argv):
+    cmd = argv[0] if argv else "gui"
+    if cmd == "snapshot":
+        return snapshot(quiet="--quiet" in argv)
+    if cmd == "list":
+        path = next((a for a in argv[1:] if not a.startswith("--")), None)
+        vs = versions(path)
+        if "--json" in argv:
+            print(json.dumps([{"id": d.name, "label": human(w)} for w, d in vs]))
+        else:
+            for w, d in vs:
+                print(f"{d.name}   {human(w)}")
+            if not vs:
+                print("No saved versions yet.")
+        return 0
+    if cmd == "restore" and len(argv) >= 2:
+        print(restore(argv[1], argv[2] if len(argv) > 2 else "latest"))
+        return 0
+    if cmd == "system":
+        return system_rollback()
+    if cmd == "gui":
+        return gui(argv[1:])
+    print(__doc__)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
