@@ -15,6 +15,11 @@ Ultima is built on [Fedora Atomic](https://fedoraproject.org/atomic-desktops/) w
 | **Liquid glass** | Panels, menus and popups are clear glass that bends the wallpaper at its edges, drawn by the [Better Blur DX](https://github.com/xarblu/kwin-effects-better-blur-dx) KWin effect with refraction. The terminal is see-through too. If that effect has no build for the current Fedora yet, the image falls back to the normal KDE blur. |
 | **Ultima Assistant** | Ask your PC to do things in plain words: "tidy my Downloads", "make it dark with a purple accent", "install VLC and GIMP", "make it look like classic Windows". It shows each step and asks before it installs software or moves files. Press **Meta+Space** for a quick pop-up, open *Ultima Assistant* to chat, or run `ultima-assistant "..."` in a terminal. The AI runs **on your PC** with [Ollama](https://ollama.com) (set up on first boot with a model sized for your memory, and it works offline). You can add your own Anthropic API key in `~/.config/ultima/anthropic-key` for harder requests. With no AI available it still understands common requests with built-in rules. `ultima-assistant --status` shows what it's using. |
 | **Look** | The Ultima wallpaper in light and dark versions (also on the login screen), the Inter font, a blue accent and gentle animations. |
+| **First-run setup** | Three short screens on first login: layout, look (theme, accent, glass) and the assistant. Run it again from *Ultima Setup*. |
+| **Windows installers** | Double-click an `.exe` or `.msi`: Ultima makes a Wine bottle, runs the installer and adds the program to the start menu and desktop, with a note when an app is known not to work. |
+| **Games** | Steam, Heroic and Lutris, GameMode and MangoHud, plus *Game Mode* (Steam Big Picture full screen) and an *Ultima Game Mode* login session. NVIDIA users get `ultima-os-nvidia` with the driver built in. |
+| **Logo** | The Ultima hydra: three dragon heads on one body that forms a U. Sources in `branding/`, generator in `tools/make-hydra-logo.py`. |
+| **Signed** | Every image is signed with Sigstore (keyless), so you can verify it came from this repo. |
 | **Updates** | `bootc upgrade` or Discover pulls the newest image from `ghcr.io/stevedesilva4/ultima-os`. |
 
 ## Layout of this repo

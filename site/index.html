@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ultima OS: familiar like Windows, polished like macOS, open like Linux</title>
+<meta name="description" content="Ultima OS is a free desktop operating system with a Windows-style taskbar, liquid glass design, a private AI assistant built in, and Windows app support. Built on Fedora.">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b0f22;--bg2:#121735;--ink:#eef0f7;--ink2:#a3a9c4;--line:rgba(255,255,255,.12);--glass:rgba(255,255,255,.06);--a:#8b5cf6;--b:#3b82f6;--c:#14b8a6}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font:16px/1.6 Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+.wrap{width:min(1120px,calc(100% - 40px));margin:0 auto}
+header{position:sticky;top:0;z-index:10;backdrop-filter:blur(18px) saturate(180%);background:rgba(11,15,34,.6);border-bottom:1px solid var(--line)}
+nav{display:flex;align-items:center;gap:22px;height:64px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.12em;text-decoration:none}
+.brand img{width:34px;height:34px}
+nav .sp{flex:1}
+nav a.l{text-decoration:none;color:var(--ink2);font-size:14px}
+nav a.l:hover{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border-radius:12px;font-weight:600;text-decoration:none;background:linear-gradient(135deg,var(--b),var(--a));box-shadow:0 8px 30px rgba(139,92,246,.35),inset 0 1px 0 rgba(255,255,255,.35)}
+.btn.ghost{background:var(--glass);border:1px solid var(--line);box-shadow:inset 0 1px 0 rgba(255,255,255,.15)}
+.btn.sm{padding:8px 14px;font-size:14px}
+.hero{position:relative;overflow:hidden;padding:72px 0 40px;text-align:center}
+.hero::before{content:"";position:absolute;inset:-20% -10% auto;height:120%;background:radial-gradient(40% 50% at 20% 30%,rgba(59,130,246,.35),transparent 70%),radial-gradient(40% 50% at 80% 20%,rgba(139,92,246,.4),transparent 70%),radial-gradient(40% 50% at 50% 90%,rgba(20,184,166,.25),transparent 70%);pointer-events:none}
+.hero>*{position:relative}
+.hero .emblem{width:min(260px,55vw);filter:drop-shadow(0 20px 50px rgba(139,92,246,.45))}
+h1{font-size:clamp(38px,6vw,68px);line-height:1.04;letter-spacing:-.03em;margin:10px 0 14px;font-weight:800}
+h1 span{background:linear-gradient(90deg,#7fb0ff,#c4a4ff 50%,#5eead4);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{font-size:clamp(17px,2vw,20px);color:var(--ink2);max-width:680px;margin:0 auto 28px}
+.ctas{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.shot{margin:52px auto 0;width:min(1080px,100%);border-radius:18px;overflow:hidden;border:1px solid rgba(255,255,255,.2);box-shadow:0 40px 120px rgba(0,0,0,.6),0 0 0 8px rgba(255,255,255,.03)}
+.shot img{display:block;width:100%;height:auto}
+section{padding:80px 0}
+h2{font-size:clamp(28px,4vw,42px);letter-spacing:-.02em;line-height:1.1;margin:0 0 12px}
+.sub{color:var(--ink2);max-width:640px;margin:0 0 36px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
+.card{padding:22px;border-radius:18px;background:var(--glass);border:1px solid var(--line);box-shadow:inset 0 1px 0 rgba(255,255,255,.12);backdrop-filter:blur(10px)}
+.card b{display:block;font-size:17px;margin-bottom:6px}
+.card p{margin:0;color:var(--ink2);font-size:15px}
+.card .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;margin-bottom:14px;font-size:20px;background:linear-gradient(135deg,rgba(59,130,246,.35),rgba(139,92,246,.35));border:1px solid var(--line)}
+.split{display:grid;grid-template-columns:1.1fr 1fr;gap:40px;align-items:center}
+.chat{padding:18px;border-radius:20px;background:var(--glass);border:1px solid var(--line);display:grid;gap:10px;font-size:15px}
+.chat .u{justify-self:end;background:linear-gradient(135deg,var(--b),var(--a));padding:9px 14px;border-radius:14px 14px 4px 14px}
+.chat .a{justify-self:start;background:rgba(255,255,255,.07);border:1px solid var(--line);padding:10px 14px;border-radius:14px 14px 14px 4px}
+.chat .a li{list-style:none}.chat ul{margin:6px 0 0;padding:0}
+.chat .a li::before{content:"✓ ";color:#5eead4}
+.apps{display:flex;flex-wrap:wrap;gap:8px}
+.apps span{padding:6px 12px;border-radius:20px;background:var(--glass);border:1px solid var(--line);font-size:14px;color:var(--ink2)}
+.steps{counter-reset:s;display:grid;gap:14px}
+.steps li{list-style:none;counter-increment:s;padding:16px 18px 16px 60px;position:relative;border-radius:14px;background:var(--glass);border:1px solid var(--line)}
+.steps li::before{content:counter(s);position:absolute;left:18px;top:16px;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:linear-gradient(135deg,var(--b),var(--a))}
+code{font-family:ui-monospace,"JetBrains Mono",monospace;font-size:.9em;background:rgba(255,255,255,.08);padding:2px 6px;border-radius:6px}
+footer{border-top:1px solid var(--line);padding:36px 0;color:var(--ink2);font-size:14px}
+footer .wrap{display:flex;gap:20px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+@media(max-width:800px){.split{grid-template-columns:1fr}nav a.l{display:none}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><nav>
+  <a class="brand" href="#"><img src="assets/icon.svg" alt="">ULTIMA</a>
+  <span class="sp"></span>
+  <a class="l" href="#features">Features</a><a class="l" href="#assistant">Assistant</a><a class="l" href="#apps">Apps</a><a class="l" href="#install">Install</a>
+  <a class="btn sm" href="#install">Download</a>
+</nav></div></header>
+
+<main>
+<div class="hero"><div class="wrap">
+  <img class="emblem" src="assets/hydra.svg" alt="The Ultima hydra: three dragon heads on one body">
+  <h1>Three worlds.<br><span>One operating system.</span></h1>
+  <p class="lead">Ultima OS is familiar like Windows, polished like macOS and open like Linux. It has liquid glass design, a private AI assistant, and the apps you already use. It's free.</p>
+  <div class="ctas"><a class="btn" href="#install">Download Ultima OS</a><a class="btn ghost" href="prototype/">Try it in your browser</a></div>
+  <div class="shot"><img src="assets/desktop.jpg" alt="The Ultima OS desktop: a floating centered taskbar, a Files window and the Ultima Assistant panel carrying out a request" width="1440" height="900"></div>
+</div></div>
+
+<section id="features"><div class="wrap">
+  <h2>Why Ultima</h2>
+  <p class="sub">The hydra's three heads are the three things people love about desktop computers, together in one place.</p>
+  <div class="grid">
+    <div class="card"><div class="ic">⊞</div><b>Feels like Windows</b><p>A centered taskbar with Start, search and widgets. Windows shortcuts work, and the window buttons are where you expect them.</p></div>
+    <div class="card"><div class="ic">◐</div><b>Looks like the future</b><p>Liquid glass panels bend the wallpaper behind them. Animations are smooth, and you can switch between light and dark.</p></div>
+    <div class="card"><div class="ic">◆</div><b>Open like Linux</b><p>Built on Fedora and KDE Plasma. No ads, no account and no tracking, and every line of code is public.</p></div>
+    <div class="card"><div class="ic">⧉</div><b>Runs Windows apps</b><p>Double-click an .exe and it installs like a normal app, with its own start menu entry and desktop icon.</p></div>
+    <div class="card"><div class="ic">↺</div><b>Updates that can't break it</b><p>The whole system updates in one step. If an update ever misbehaves, restart and choose the previous version.</p></div>
+    <div class="card"><div class="ic">▶</div><b>Made for games</b><p>Steam, Proton, Heroic and Lutris come preinstalled, plus Game Mode for a console-style, full-screen Steam. There's an NVIDIA edition too.</p></div>
+  </div>
+</div></section>
+
+<section id="assistant"><div class="wrap split">
+  <div>
+    <h2>An assistant that actually does things</h2>
+    <p class="sub">Press <code>Meta+Space</code> and say what you want. Ultima plans the steps, shows them to you, and asks before it installs anything or moves your files. It can undo what it did and remember your preferences.</p>
+    <p class="sub">It runs on your own PC by default, so it's private and works offline. You can add a cloud model with your own key for harder requests.</p>
+  </div>
+  <div class="chat" aria-label="Example conversation with Ultima Assistant">
+    <div class="u">Set up a coding workspace and make it dark</div>
+    <div class="a">Here's my plan:<ul><li>Switch to dark mode</li><li>Open Visual Studio Code</li><li>Open Terminal and Files</li><li>Put the windows side by side</li></ul></div>
+    <div class="a">Done. Anything else?</div>
+    <div class="u">Undo the dark mode</div>
+  </div>
+</div></section>
+
+<section id="apps"><div class="wrap">
+  <h2>Your apps, ready on day one</h2>
+  <p class="sub">These install automatically on the first start, and thousands more are one click away in Discover.</p>
+  <div class="apps">
+    <span>Google Chrome</span><span>Firefox</span><span>VS Code</span><span>PyCharm</span><span>IntelliJ IDEA</span><span>Android Studio</span><span>GitHub Desktop</span><span>Postman</span><span>DBeaver</span><span>LibreOffice</span><span>ONLYOFFICE</span><span>Obsidian</span><span>VLC</span><span>Spotify</span><span>GIMP</span><span>Blender</span><span>Krita</span><span>Inkscape</span><span>OBS Studio</span><span>Kdenlive</span><span>Audacity</span><span>Discord</span><span>Slack</span><span>Zoom</span><span>Teams</span><span>Telegram</span><span>Thunderbird</span><span>Steam</span><span>Heroic</span><span>Lutris</span><span>Bottles</span><span>Bitwarden</span><span>Python · Node · Go · Rust · Java</span>
+  </div>
+</div></section>
+
+<section id="install"><div class="wrap">
+  <h2>Install Ultima OS</h2>
+  <p class="sub">You need a 64-bit Intel or AMD PC with 8 GB of memory (16 GB for the best AI) and 64 GB of storage.</p>
+  <ol class="steps">
+    <li><b>Download the installer</b> from the <a href="https://github.com/stevedesilva4/ultima-os/releases">latest release</a>. If you have an NVIDIA graphics card, get the NVIDIA edition.</li>
+    <li><b>Write it to a USB stick</b> with <a href="https://flathub.org/apps/org.fedoraproject.MediaWriter">Fedora Media Writer</a> or balenaEtcher.</li>
+    <li><b>Start your PC from the USB stick</b> and follow the installer. Tick "Encrypt my data" to protect your files.</li>
+    <li><b>Already on Fedora Atomic?</b> Switch with one command: <code>sudo bootc switch ghcr.io/stevedesilva4/ultima-os:latest</code></li>
+  </ol>
+  <p class="sub" style="margin-top:24px">Every image is signed with Sigstore. You can check one with <code>cosign verify --certificate-identity-regexp 'https://github.com/stevedesilva4/ultima-os/' --certificate-oidc-issuer https://token.actions.githubusercontent.com ghcr.io/stevedesilva4/ultima-os:latest</code></p>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <span>Ultima OS · free and open source · built on Fedora and KDE Plasma</span>
+  <span><a href="https://github.com/stevedesilva4/ultima-os">GitHub</a> · <a href="prototype/">Try it online</a></span>
+</div></footer>
+</body>
+</html>

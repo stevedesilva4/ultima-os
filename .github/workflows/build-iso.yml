@@ -70,3 +70,89 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
+
+  boot-test:
+    name: Boot the VM image
+    needs: disk
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ultima-os-qcow2
+          path: dl
+      - name: Install QEMU and enable KVM
+        run: |
+          sudo apt-get update && sudo apt-get install -y qemu-system-x86 qemu-utils socat imagemagick
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Boot and wait for the login prompt
+        run: |
+          disk=$(find dl -name '*.qcow2' | head -n1)
+          qemu-system-x86_64 -enable-kvm -cpu host -smp 4 -m 6144 \
+            -drive file="$disk",if=virtio,snapshot=on \
+            -vga virtio -display none -serial file:serial.log \
+            -monitor unix:mon.sock,server,nowait \
+            -nic user,model=virtio-net-pci &
+          for i in $(seq 1 120); do
+            grep -q "login:" serial.log 2>/dev/null && break
+            sleep 5
+          done
+          sleep 60   # give the login screen time to draw
+          echo "screendump screen.ppm" | socat - UNIX-CONNECT:mon.sock || true
+          sleep 3
+          convert screen.ppm screen.png || true
+          echo "quit" | socat - UNIX-CONNECT:mon.sock || true
+          echo "---- last lines of the boot log ----"; tail -n 40 serial.log
+          grep -q "login:" serial.log
+      - name: Keep the screenshot and boot log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: boot-test
+          path: |
+            serial.log
+            screen.png
+          if-no-files-found: warn
+
+  release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: disk
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Free disk space
+        uses: ublue-os/remove-unwanted-software@695eb75bc387dbcd9685a8e72d23439d8686cba6
+      - uses: actions/download-artifact@v4
+        with:
+          path: dl
+      - name: Split into 1.9 GB parts (GitHub's per-file limit is 2 GB)
+        run: |
+          mkdir -p rel
+          iso=$(find dl -name '*.iso' | head -n1); qcow=$(find dl -name '*.qcow2' | head -n1)
+          name="ultima-os-${GITHUB_REF_NAME}"
+          mv "$iso" "rel/$name.iso"; mv "$qcow" "rel/$name.qcow2"
+          (cd rel && sha256sum "$name.iso" "$name.qcow2" > SHA256SUMS)
+          (cd rel && split -b 1900M -d "$name.iso" "$name.iso.part" && rm "$name.iso")
+          (cd rel && split -b 1900M -d "$name.qcow2" "$name.qcow2.part" && rm "$name.qcow2")
+          ls -lh rel
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name="ultima-os-${GITHUB_REF_NAME}"
+          cat > notes.md <<NOTES
+          ## Ultima OS ${GITHUB_REF_NAME}
+
+          **Installer (USB):** download every \`$name.iso.partNN\` file, then join them:
+          - Windows (Command Prompt): \`copy /b $name.iso.part00+$name.iso.part01+$name.iso.part02 $name.iso\`
+          - macOS or Linux: \`cat $name.iso.part* > $name.iso\`
+
+          Check it against \`SHA256SUMS\`, then write it to a USB stick with Fedora Media Writer or balenaEtcher.
+
+          **Virtual machine:** join the \`.qcow2.part\` files the same way and open the result in GNOME Boxes or virt-manager (user \`ultima\`, password \`ultima\`).
+
+          **Already on Fedora Atomic?** \`sudo bootc switch ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/ultima-os:latest\`
+          NOTES
+          gh release create "$GITHUB_REF_NAME" rel/* --repo "$GITHUB_REPOSITORY" --title "Ultima OS $GITHUB_REF_NAME" --notes-file notes.md

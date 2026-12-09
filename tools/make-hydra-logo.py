@@ -1,6 +1,5 @@
 # Detailed Ultima hydra: three dragon heads on one U-shaped body
-# Detailed Ultima hydra emblem
-# Generates branding/ultima-hydra-detailed.svg, the five-headed Ultima hydra.
+# Generates branding/ultima-hydra-detailed.svg.
 # Run: python3 tools/make-hydra-logo.py  (writes hydra-detailed.svg in the current folder)
 HEAD = '''
 <g class="h">

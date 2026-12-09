@@ -17,16 +17,26 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  IMAGE_NAME: ultima-os
   IMAGE_REGISTRY: ghcr.io/${{ github.repository_owner }}
 
 jobs:
   build:
-    name: Build and push image
+    name: Build ${{ matrix.image }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
       packages: write
+      id-token: write   # keyless signing with Sigstore
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: ultima-os
+            base: ghcr.io/ublue-os/kinoite-main
+          - image: ultima-os-nvidia
+            base: ghcr.io/ublue-os/kinoite-nvidia-open
+    env:
+      IMAGE_NAME: ${{ matrix.image }}
 
     steps:
       - name: Checkout
@@ -46,6 +56,7 @@ jobs:
           podman build \
             --pull=newer \
             --file Containerfile \
+            --build-arg BASE_IMAGE=${{ matrix.base }} \
             --label "org.opencontainers.image.title=Ultima OS" \
             --label "org.opencontainers.image.description=A polished, familiar and open desktop OS built on Fedora Atomic" \
             --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
@@ -59,5 +70,16 @@ jobs:
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | podman login ghcr.io -u "${{ github.actor }}" --password-stdin
           for tag in latest "${DATE_TAG}" "${DATE_TAG}-${SHORT_SHA}"; do
-            podman push "${IMAGE_NAME}:latest" "${IMAGE_REGISTRY}/${IMAGE_NAME}:${tag}"
+            podman push --digestfile digest.txt "${IMAGE_NAME}:latest" "${IMAGE_REGISTRY}/${IMAGE_NAME}:${tag}"
           done
+          echo "DIGEST=$(cat digest.txt)" >> "$GITHUB_ENV"
+
+      - name: Install cosign
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: sigstore/cosign-installer@v3
+
+      - name: Sign the image (keyless, Sigstore)
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          cosign login ghcr.io -u "${{ github.actor }}" -p "${{ secrets.GITHUB_TOKEN }}"
+          cosign sign --yes "${IMAGE_REGISTRY}/${IMAGE_NAME}@${DIGEST}"

@@ -5,6 +5,9 @@
 
 # Fedora release to build on. Bump it to move Ultima to a new Fedora.
 ARG FEDORA_VERSION=44
+# Base image. The NVIDIA edition swaps in Universal Blue's NVIDIA base, which
+# ships the driver already signed and set up.
+ARG BASE_IMAGE=ghcr.io/ublue-os/kinoite-main
 
 # Build context: scripts and files that are copied in, without being shipped
 FROM scratch AS ctx
@@ -13,7 +16,7 @@ COPY system_files /system_files
 
 # Base: Fedora Kinoite (KDE Plasma) from Universal Blue, with media codecs
 # and bootc support.
-FROM ghcr.io/ublue-os/kinoite-main:${FEDORA_VERSION}
+FROM ${BASE_IMAGE}:${FEDORA_VERSION}
 
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=cache,dst=/var/cache \

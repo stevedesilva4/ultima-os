@@ -34,6 +34,7 @@ dnf5 install -y --skip-unavailable \
     okular gwenview ark kate kcalc \
     sqlite \
     android-tools \
+    gamescope gamemode mangohud \
     fastfetch \
     kdialog \
     kvantum \

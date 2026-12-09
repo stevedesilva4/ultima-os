@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Ultima Game Mode
+Comment=Steam Big Picture, full screen, like a console
+Exec=gamescope -e -f -- flatpak run com.valvesoftware.Steam -gamepadui
+Type=Application
+DesktopNames=gamescope
