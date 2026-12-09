@@ -18,7 +18,7 @@ Ultima is built on [Fedora Atomic](https://fedoraproject.org/atomic-desktops/) w
 | **First-run setup** | Three short screens on first login: layout, look (theme, accent, glass) and the assistant. Run it again from *Ultima Setup*. |
 | **Windows installers** | Double-click an `.exe` or `.msi`: Ultima makes a Wine bottle, runs the installer and adds the program to the start menu and desktop, with a note when an app is known not to work. |
 | **Games** | Steam, Heroic and Lutris, GameMode and MangoHud, plus *Game Mode* (Steam Big Picture full screen) and an *Ultima Game Mode* login session. NVIDIA users get `ultima-os-nvidia` with the driver built in. |
-| **Logo** | The Ultima hydra: three dragon heads on one body that forms a U. Sources in `branding/`, generator in `tools/make-hydra-logo.py`. |
+| **Logo** | The Ultima swirl: two data streams wrapping into one circle, in teal, lime and magenta. Licensed from BrandCrowd. Files in `branding/`. |
 | **Signed** | Every image is signed with Sigstore (keyless), so you can verify it came from this repo. |
 | **Updates** | `bootc upgrade` or Discover pulls the newest image from `ghcr.io/stevedesilva4/ultima-os`. |
 

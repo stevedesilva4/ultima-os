@@ -67,7 +67,7 @@ if [ -d /usr/share/sddm/themes/breeze ]; then
         > /usr/share/sddm/themes/breeze/theme.conf.user
 fi
 
-### Boot screen: the Ultima hydra (Plymouth two-step, spinner images from Fedora)
+### Boot screen: the Ultima logo (Plymouth two-step, spinner images from Fedora)
 if [ -d /usr/share/plymouth/themes/spinner ]; then
     for f in /usr/share/plymouth/themes/spinner/*.png; do
         [ "$(basename "$f")" = watermark.png ] || cp -n "$f" /usr/share/plymouth/themes/ultima/

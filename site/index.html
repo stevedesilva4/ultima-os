@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ultima OS: familiar like Windows, polished like macOS, open like Linux</title>
 <meta name="description" content="Ultima OS is a free desktop operating system with a Windows-style taskbar, liquid glass design, a private AI assistant built in, and Windows app support. Built on Fedora.">
-<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/icon.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -29,7 +30,7 @@ nav a.l:hover{color:var(--ink)}
 .hero{position:relative;overflow:hidden;padding:72px 0 40px;text-align:center}
 .hero::before{content:"";position:absolute;inset:-20% -10% auto;height:120%;background:radial-gradient(40% 50% at 20% 30%,rgba(59,130,246,.35),transparent 70%),radial-gradient(40% 50% at 80% 20%,rgba(139,92,246,.4),transparent 70%),radial-gradient(40% 50% at 50% 90%,rgba(20,184,166,.25),transparent 70%);pointer-events:none}
 .hero>*{position:relative}
-.hero .emblem{width:min(260px,55vw);filter:drop-shadow(0 20px 50px rgba(139,92,246,.45))}
+.hero .emblem{width:min(300px,62vw);filter:drop-shadow(0 20px 50px rgba(168,85,247,.35))}
 h1{font-size:clamp(38px,6vw,68px);line-height:1.04;letter-spacing:-.03em;margin:10px 0 14px;font-weight:800}
 h1 span{background:linear-gradient(90deg,#7fb0ff,#c4a4ff 50%,#5eead4);-webkit-background-clip:text;background-clip:text;color:transparent}
 .lead{font-size:clamp(17px,2vw,20px);color:var(--ink2);max-width:680px;margin:0 auto 28px}
@@ -63,7 +64,7 @@ footer .wrap{display:flex;gap:20px;flex-wrap:wrap;align-items:center;justify-con
 </head>
 <body>
 <header><div class="wrap"><nav>
-  <a class="brand" href="#"><img src="assets/icon.svg" alt="">ULTIMA</a>
+  <a class="brand" href="#"><img src="assets/icon.png" alt="">ULTIMA</a>
   <span class="sp"></span>
   <a class="l" href="#features">Features</a><a class="l" href="#assistant">Assistant</a><a class="l" href="#apps">Apps</a><a class="l" href="#install">Install</a>
   <a class="btn sm" href="#install">Download</a>
@@ -71,7 +72,7 @@ footer .wrap{display:flex;gap:20px;flex-wrap:wrap;align-items:center;justify-con
 
 <main>
 <div class="hero"><div class="wrap">
-  <img class="emblem" src="assets/hydra.svg" alt="The Ultima hydra: three dragon heads on one body">
+  <img class="emblem" src="assets/logo.png" alt="Ultima, since 2026">
   <h1>Three worlds.<br><span>One operating system.</span></h1>
   <p class="lead">Ultima OS is familiar like Windows, polished like macOS and open like Linux. It has liquid glass design, a private AI assistant, and the apps you already use. It's free.</p>
   <div class="ctas"><a class="btn" href="#install">Download Ultima OS</a><a class="btn ghost" href="prototype/">Try it in your browser</a></div>
@@ -80,7 +81,7 @@ footer .wrap{display:flex;gap:20px;flex-wrap:wrap;align-items:center;justify-con
 
 <section id="features"><div class="wrap">
   <h2>Why Ultima</h2>
-  <p class="sub">The hydra's three heads are the three things people love about desktop computers, together in one place.</p>
+  <p class="sub">The three things people love about desktop computers, together in one place.</p>
   <div class="grid">
     <div class="card"><div class="ic">⊞</div><b>Feels like Windows</b><p>A centered taskbar with Start, search and widgets. Windows shortcuts work, and the window buttons are where you expect them.</p></div>
     <div class="card"><div class="ic">◐</div><b>Looks like the future</b><p>Liquid glass panels bend the wallpaper behind them. Animations are smooth, and you can switch between light and dark.</p></div>

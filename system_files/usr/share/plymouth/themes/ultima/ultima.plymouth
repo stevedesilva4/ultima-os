@@ -1,6 +1,6 @@
 [Plymouth Theme]
 Name=Ultima
-Description=Ultima OS boot screen: the hydra on deep blue, with a spinner
+Description=Ultima OS boot screen: the Ultima logo on deep teal, with a spinner
 ModuleName=two-step
 
 [two-step]
@@ -17,8 +17,8 @@ WatermarkHorizontalAlignment=.5
 WatermarkVerticalAlignment=.45
 Transition=none
 TransitionDuration=0.0
-BackgroundStartColor=0x0e1226
-BackgroundEndColor=0x0e1226
+BackgroundStartColor=0x05211e
+BackgroundEndColor=0x05211e
 
 [boot-up]
 UseEndAnimation=false
