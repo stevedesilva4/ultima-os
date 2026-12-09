@@ -9,7 +9,9 @@ on:
 
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/ultima-os:latest
-  BIB_IMAGE: quay.io/centos-bootc/bootc-image-builder:latest
+  # Pinned to the 2026-11-24 build: the 2026-12-07 one has an rpm bug that
+  # breaks ISO builds (osbuild/image-builder#2879). Move back to :latest once fixed.
+  BIB_IMAGE: quay.io/centos-bootc/bootc-image-builder@sha256:a829b782ecee4764edcac472d5672a76f20002143618fcfbd17dc1cc7319e642
 
 jobs:
   disk:
@@ -45,7 +47,7 @@ jobs:
       - name: Build ${{ matrix.type }}
         run: |
           mkdir -p output
-          sudo podman run --rm --privileged --pull=newer \
+          sudo podman run --rm --privileged \
             --security-opt label=type:unconfined_t \
             -v "$PWD/${{ matrix.config }}:/config.toml:ro" \
             -v "$PWD/output:/output" \
