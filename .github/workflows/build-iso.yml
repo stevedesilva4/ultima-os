@@ -4,6 +4,11 @@ name: Build installer ISO and VM image
 # an image), or automatically when a version tag such as v0.1.0 is pushed.
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Publish a GitHub Release with this version, e.g. v0.1.0 (leave empty to only build and test)"
+        required: false
+        default: ""
   push:
     tags: ["v*"]
 
@@ -183,8 +188,10 @@ jobs:
 
   release:
     name: Publish GitHub Release
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [disk, mac-disk]
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.release != ''
+    needs: [disk, mac-disk, boot-test]
+    env:
+      VERSION: ${{ inputs.release || github.ref_name }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -199,7 +206,7 @@ jobs:
           mkdir -p rel
           iso=$(find dl -name '*.iso' | head -n1); qcow=$(find dl/ultima-os-qcow2 -name '*.qcow2' | head -n1)
           mac=$(find dl/ultima-os-mac-qcow2 -name '*.qcow2' | head -n1)
-          name="ultima-os-${GITHUB_REF_NAME}"
+          name="ultima-os-${VERSION}"
           mv "$iso" "rel/$name.iso"; mv "$qcow" "rel/$name.qcow2"; mv "$mac" "rel/$name-mac.qcow2"
           (cd rel && sha256sum "$name.iso" "$name.qcow2" "$name-mac.qcow2" > SHA256SUMS)
           (cd rel && split -b 1900M -d "$name-mac.qcow2" "$name-mac.qcow2.part" && rm "$name-mac.qcow2")
@@ -210,9 +217,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          name="ultima-os-${GITHUB_REF_NAME}"
+          name="ultima-os-${VERSION}"
           cat > notes.md <<NOTES
-          ## Ultima OS ${GITHUB_REF_NAME}
+          ## Ultima OS ${VERSION}
 
           **Installer (USB):** download every \`$name.iso.partNN\` file, then join them:
           - Windows (Command Prompt): \`copy /b $name.iso.part00+$name.iso.part01+$name.iso.part02 $name.iso\`
@@ -226,4 +233,4 @@ jobs:
 
           **Already on Fedora Atomic?** \`sudo bootc switch ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/ultima-os:latest\`
           NOTES
-          gh release create "$GITHUB_REF_NAME" rel/* --repo "$GITHUB_REPOSITORY" --title "Ultima OS $GITHUB_REF_NAME" --notes-file notes.md
+          gh release create "$VERSION" rel/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Ultima OS $VERSION" --notes-file notes.md
