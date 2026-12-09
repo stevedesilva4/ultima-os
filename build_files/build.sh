@@ -5,7 +5,8 @@ set -ouex pipefail
 
 ### Files: wallpapers, Plasma themes and layouts, services, scripts
 cp -avf /ctx/system_files/. /
-chmod 0755 /usr/bin/ultima-layout /usr/bin/ultima-flatpak-setup /usr/bin/ultima-welcome
+chmod 0755 /usr/bin/ultima-layout /usr/bin/ultima-flatpak-setup /usr/bin/ultima-welcome \
+    /usr/bin/ultima-assistant /usr/bin/ultima-ai-setup
 
 ### Branding: the name shown in Settings, the boot menu and `fastfetch`
 sed -i \
@@ -29,6 +30,25 @@ dnf5 install -y --skip-unavailable \
     plasma-systemmonitor \
     spectacle
 
+### Liquid glass: Better Blur DX, a KWin blur with refraction (COPR)
+# It replaces KWin's own blur, so that is turned off when it installs. If the
+# COPR has no build for this Fedora yet, the image keeps the normal blur.
+mkdir -p /usr/share/ultima
+if dnf5 -y copr enable infinality/kwin-effects-better-blur-dx \
+    && dnf5 -y install kwin-effects-better-blur-dx; then
+    so=$(rpm -ql kwin-effects-better-blur-dx | grep -E '/kwin/effects/plugins/[^/]+\.so$' | head -n1 || true)
+    if [ -n "$so" ]; then
+        effect=$(basename "$so" .so)
+        echo "$effect" > /usr/share/ultima/glass-effect-id
+        sed -i "s/^blurEnabled=true/blurEnabled=false\n${effect}Enabled=true/" /etc/xdg/kwinrc
+        # Logged so the refraction setting names can be checked in the build log
+        grep -aoE '[A-Za-z]*([Rr]efract|[Bb]lur[A-Z])[A-Za-z]*' "$so" | sort -u | head -n 60 || true
+    fi
+else
+    echo "WARNING: Better Blur DX not available; keeping the built-in blur."
+fi
+dnf5 -y copr disable infinality/kwin-effects-better-blur-dx || true
+
 ### Login screen: the Breeze theme with the dark Ultima wallpaper
 if [ -d /usr/share/sddm/themes/breeze ]; then
     printf '[General]\nbackground=/usr/share/wallpapers/Ultima/contents/images_dark/3840x2160.jpg\n' \
@@ -41,3 +61,6 @@ gtk-update-icon-cache -f /usr/share/icons/hicolor 2>/dev/null || true
 ### Services
 # Adds Flathub and installs the default apps (Bottles, Firefox, ...) on first boot
 systemctl enable ultima-flatpak-setup.service
+# Starts the local AI and downloads a model sized for the PC on first boot
+# (Ollama itself is a quadlet in /usr/share/containers/systemd and starts on its own)
+systemctl enable ultima-ai-setup.service

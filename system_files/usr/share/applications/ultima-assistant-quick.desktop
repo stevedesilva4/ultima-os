@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Ask Ultima
+Comment=Ask Ultima Assistant in a small pop-up
+Exec=ultima-assistant --quick
+Icon=ultima-assistant
+NoDisplay=true

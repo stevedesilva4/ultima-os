@@ -1,0 +1,16 @@
+[Unit]
+Description=Get the local AI for Ultima Assistant ready
+Wants=network-online.target
+After=network-online.target ollama.service
+ConditionPathExists=!/var/lib/ultima/ai-setup-done
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/ultima-ai-setup
+ExecStartPost=/usr/bin/mkdir -p /var/lib/ultima
+ExecStartPost=/usr/bin/touch /var/lib/ultima/ai-setup-done
+Restart=on-failure
+RestartSec=10min
+
+[Install]
+WantedBy=multi-user.target

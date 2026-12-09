@@ -1,0 +1,539 @@
+#!/usr/bin/python3
+"""Ultima Assistant: ask your PC to do things in plain words.
+
+It turns a request into steps that use a small set of desktop actions (change
+the theme, open or install apps, tidy a folder ...), shows the steps, asks
+before anything that installs software or moves files, then carries them out.
+
+Where the thinking happens, in order (the "auto" backend):
+  1. Local AI on this PC through Ollama (private, works offline).
+  2. A cloud model, only if you added your own API key.
+  3. Built-in rules that understand common requests, so it always works.
+
+Usage:
+  ultima-assistant "make it dark and install VLC"   do one request
+  ultima-assistant                                  chat in the terminal
+  ultima-assistant --quick                          small pop-up (Meta+Space)
+  ultima-assistant --dry-run "tidy my downloads"    show what would run
+  ultima-assistant --status                         which AI is available
+
+Settings live in ~/.config/ultima/assistant.json, for example:
+  {"backend": "auto", "local_model": "qwen3:4b",
+   "cloud_model": "claude-sonnet-5-5", "ask_before_changes": true}
+The cloud key is read from $ANTHROPIC_API_KEY or ~/.config/ultima/anthropic-key.
+"""
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+CONFIG_DIR = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "ultima"
+DEFAULTS = {
+    "backend": "auto",              # auto | local | cloud | rules
+    "ollama_url": "http://127.0.0.1:11434",
+    "local_model": "qwen3:4b",
+    "cloud_model": "claude-sonnet-5-5",
+    "ask_before_changes": True,
+}
+GLASS_ID_FILE = Path("/usr/share/ultima/glass-effect-id")
+COLORS = {"blue": "#3a78f0", "purple": "#8b5cf6", "violet": "#8b5cf6", "red": "#e5484d",
+          "orange": "#f76b15", "green": "#12a594", "teal": "#12a594", "pink": "#d6409f"}
+FOLDERS = {
+    "Pictures": {".png", ".jpg", ".jpeg", ".gif", ".webp", ".heic", ".svg", ".bmp"},
+    "Documents": {".pdf", ".doc", ".docx", ".odt", ".xls", ".xlsx", ".ods", ".ppt", ".pptx",
+                  ".odp", ".txt", ".md", ".csv", ".rtf", ".epub"},
+    "Music": {".mp3", ".flac", ".ogg", ".wav", ".m4a", ".opus"},
+    "Videos": {".mp4", ".mkv", ".webm", ".mov", ".avi"},
+}
+
+
+def load_config():
+    cfg = dict(DEFAULTS)
+    # /etc/ultima is written by ultima-ai-setup; the user's own file wins.
+    for f in (Path("/etc/ultima/assistant.json"), CONFIG_DIR / "assistant.json"):
+        try:
+            cfg.update(json.loads(f.read_text()))
+        except (OSError, ValueError):
+            pass
+    return cfg
+
+
+def cloud_key():
+    key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    if not key:
+        try:
+            key = (CONFIG_DIR / "anthropic-key").read_text().strip()
+        except OSError:
+            key = ""
+    return key
+
+
+# --------------------------------------------------------------------------
+# Actions: the only things the assistant can do. Each one says whether it
+# changes the PC in a way that needs a yes first.
+# --------------------------------------------------------------------------
+class Actions:
+    def __init__(self, dry_run=False, home=None):
+        self.dry_run = dry_run
+        self.home = Path(home or Path.home())
+
+    def _run(self, *cmd):
+        if self.dry_run:
+            return "would run: " + " ".join(cmd)
+        try:
+            out = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+        except FileNotFoundError:
+            return f"{cmd[0]} is not installed"
+        except subprocess.TimeoutExpired:
+            return f"{cmd[0]} took too long"
+        text = (out.stdout or out.stderr).strip()
+        return text[-400:] if out.returncode == 0 else f"failed: {text[-400:]}"
+
+    def set_layout(self, layout):
+        if layout not in ("ultima", "familiar", "polished"):
+            return "layout must be ultima, familiar or polished"
+        return self._run("ultima-layout", layout)
+
+    def set_theme(self, mode):
+        scheme = {"dark": "BreezeDark", "light": "BreezeLight"}.get(mode)
+        if not scheme:
+            return "mode must be dark or light"
+        return self._run("plasma-apply-colorscheme", scheme)
+
+    def set_accent(self, color):
+        color = COLORS.get(color.lower().strip(), color.strip())
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+            return "color must be a name like purple or a hex value like #8b5cf6"
+        return self._run("plasma-apply-colorscheme", "--accent-color", color)
+
+    def set_glass(self, level):
+        try:
+            effect = GLASS_ID_FILE.read_text().strip()
+        except OSError:
+            effect = ""
+        if level not in ("liquid", "frosted", "off"):
+            return "level must be liquid, frosted or off"
+        if level == "liquid" and not effect:
+            return "the liquid glass effect is not installed on this PC"
+        results = []
+        if effect:
+            results.append(self._run("kwriteconfig6", "--file", "kwinrc", "--group", "Plugins",
+                                     "--key", f"{effect}Enabled", str(level == "liquid").lower()))
+        results.append(self._run("kwriteconfig6", "--file", "kwinrc", "--group", "Plugins",
+                                 "--key", "blurEnabled", str(level == "frosted").lower()))
+        results.append(self._run("qdbus6", "org.kde.KWin", "/KWin", "reconfigure"))
+        return "; ".join(r for r in results if r) or f"glass set to {level}"
+
+    def _desktop_files(self):
+        dirs = [self.home / ".local/share/applications",
+                self.home / ".local/share/flatpak/exports/share/applications",
+                Path("/var/lib/flatpak/exports/share/applications"),
+                Path("/usr/share/applications")]
+        for d in dirs:
+            if d.is_dir():
+                yield from sorted(d.glob("*.desktop"))
+
+    def find_app(self, name):
+        want = name.lower().strip()
+        best = None
+        for f in self._desktop_files():
+            try:
+                text = f.read_text(errors="ignore")
+            except OSError:
+                continue
+            if re.search(r"^NoDisplay=true", text, re.M):
+                continue
+            m = re.search(r"^Name=(.+)$", text, re.M)
+            if not m:
+                continue
+            title = m.group(1).strip().lower()
+            if title == want:
+                return f, m.group(1).strip()
+            if best is None and (want in title or want in f.stem.lower()):
+                best = (f, m.group(1).strip())
+        return best
+
+    def open_app(self, name):
+        hit = self.find_app(name)
+        if not hit:
+            return f"no app called {name} is installed"
+        path, title = hit
+        if self.dry_run:
+            return f"would open {title}"
+        subprocess.Popen(["kioclient", "exec", str(path)], stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+        return f"opened {title}"
+
+    def install_app(self, name):
+        if self.dry_run:
+            return f"would search Flathub for {name} and install the best match"
+        found = self._run("flatpak", "search", "--columns=application,name", name)
+        rows = [line.split("\t") for line in found.splitlines() if "\t" in line]
+        if not rows:
+            return f"nothing called {name} on Flathub"
+        exact = [r for r in rows if r[1].strip().lower() == name.lower()]
+        app_id = (exact or rows)[0][0].strip()
+        return self._run("flatpak", "install", "-y", "--noninteractive", "flathub", app_id)
+
+    def install_windows_app(self, path):
+        p = Path(os.path.expanduser(path))
+        if not p.is_file() or p.suffix.lower() not in (".exe", ".msi"):
+            return f"{path} is not a Windows installer"
+        return self._run("xdg-open", str(p))
+
+    def organize_folder(self, folder="Downloads"):
+        src = self.home / folder
+        if not src.is_dir():
+            return f"{src} does not exist"
+        moved = {}
+        for f in sorted(src.iterdir()):
+            if not f.is_file():
+                continue
+            dest = next((d for d, exts in FOLDERS.items() if f.suffix.lower() in exts), None)
+            if not dest or (self.home / dest / f.name).exists():
+                continue
+            if not self.dry_run:
+                (self.home / dest).mkdir(exist_ok=True)
+                shutil.move(str(f), str(self.home / dest / f.name))
+            moved[dest] = moved.get(dest, 0) + 1
+        if not moved:
+            return f"{folder} is already tidy"
+        verb = "would move" if self.dry_run else "moved"
+        return verb + " " + ", ".join(f"{n} to {d}" for d, n in moved.items())
+
+    def show_desktop(self):
+        return self._run("qdbus6", "org.kde.kglobalaccel", "/component/kwin",
+                         "org.kde.kglobalaccel.Component.invokeShortcut", "Show Desktop")
+
+    def system_status(self):
+        parts = []
+        try:
+            mem = dict(l.split(":", 1) for l in Path("/proc/meminfo").read_text().splitlines())
+            total = int(mem["MemTotal"].split()[0]) / 1048576
+            avail = int(mem["MemAvailable"].split()[0]) / 1048576
+            parts.append(f"memory {total - avail:.1f} of {total:.1f} GB used")
+        except (OSError, KeyError, ValueError):
+            pass
+        try:
+            parts.append(f"load {Path('/proc/loadavg').read_text().split()[0]}")
+        except OSError:
+            pass
+        du = shutil.disk_usage(str(self.home))
+        parts.append(f"disk {du.used / du.total:.0%} used, {du.free / 1e9:.0f} GB free")
+        for bat in Path("/sys/class/power_supply").glob("BAT*"):
+            try:
+                parts.append(f"battery {(bat / 'capacity').read_text().strip()}%")
+            except OSError:
+                pass
+        return ", ".join(parts)
+
+
+TOOLS = [
+    ("set_layout", "Switch the desktop layout: ultima (centered taskbar, like Windows 12), "
+     "familiar (classic Windows taskbar) or polished (Mac-like top bar and dock).",
+     {"layout": {"type": "string", "enum": ["ultima", "familiar", "polished"]}}, False),
+    ("set_theme", "Switch between dark and light mode.",
+     {"mode": {"type": "string", "enum": ["dark", "light"]}}, False),
+    ("set_accent", "Change the accent colour. A name (blue, purple, red, orange, green, pink) or #rrggbb.",
+     {"color": {"type": "string"}}, False),
+    ("set_glass", "Change the window glass: liquid (refracting glass), frosted (plain blur) or off.",
+     {"level": {"type": "string", "enum": ["liquid", "frosted", "off"]}}, False),
+    ("open_app", "Open an installed app by its name.", {"name": {"type": "string"}}, False),
+    ("install_app", "Install an app from Flathub by its name.", {"name": {"type": "string"}}, True),
+    ("install_windows_app", "Install a Windows program from an .exe or .msi file with Bottles.",
+     {"path": {"type": "string"}}, True),
+    ("organize_folder", "Move pictures, documents, music and videos out of a folder in the home "
+     "folder (default Downloads) into Pictures, Documents, Music and Videos.",
+     {"folder": {"type": "string"}}, True),
+    ("show_desktop", "Minimise every window to show the desktop.", {}, False),
+    ("system_status", "Report memory, disk, load and battery.", {}, False),
+]
+RISKY = {name for name, _, _, risky in TOOLS if risky}
+SYSTEM_PROMPT = (
+    "You are Ultima Assistant, built into Ultima OS (a Linux desktop based on Fedora and KDE "
+    "Plasma). Do what the user asks by calling the tools. Call several tools if the request has "
+    "several parts. If no tool fits, say briefly what you can do instead. Keep replies to one or "
+    "two short sentences in plain words. Never invent results; report what the tools returned."
+)
+
+
+# --------------------------------------------------------------------------
+# Built-in rules: understand common requests without any AI model.
+# --------------------------------------------------------------------------
+STORE_NAMES = ["firefox", "libreoffice", "bottles", "vlc", "gimp", "steam", "krita", "obs studio",
+               "visual studio code", "spotify", "discord", "thunderbird", "blender", "inkscape"]
+
+
+def rule_plan(text):
+    q = " " + text.lower().replace("'", "").replace("’", "") + " "
+    has = lambda p: re.search(p, q) is not None
+    steps = []
+
+    def add(tool, **args):
+        if (tool, args) not in steps:
+            steps.append((tool, args))
+
+    if has(r"\b(coding|code|programming|developer)\b") and has(r"workspace|set ?up|setup|ready"):
+        add("set_theme", mode="dark")
+        add("install_app", name="Visual Studio Code")
+        add("open_app", name="Konsole")
+    if has(r"\b(dark|night)\b"):
+        add("set_theme", mode="dark")
+    elif has(r"\blight\b"):
+        add("set_theme", mode="light")
+    for c in COLORS:
+        if has(rf"\b{c}\b"):
+            add("set_accent", color=c)
+            break
+    if has(r"classic|windows 10|familiar|old windows"):
+        add("set_layout", layout="familiar")
+    elif has(r"\bmac|macos|polished|\bdock\b|top bar"):
+        add("set_layout", layout="polished")
+    elif has(r"windows 12|centered|centred|ultima layout|like windows"):
+        add("set_layout", layout="ultima")
+    if has(r"glass|transparen|translucen|blur"):
+        if has(r"\b(off|no|disable|solid|stop|remove)\b"):
+            add("set_glass", level="off")
+        elif has(r"frost|plain|less"):
+            add("set_glass", level="frosted")
+        else:
+            add("set_glass", level="liquid")
+    if has(r"\binstall|\bget me\b"):
+        for name in STORE_NAMES:
+            alias = r"vs ?code|visual studio code" if name == "visual studio code" else rf"\b{name}\b"
+            if has(alias):
+                add("install_app", name=name.title() if name != "vlc" else "VLC")
+        m = re.search(r"(\S+\.(?:exe|msi))\b", text, re.I)
+        if m:
+            add("install_windows_app", path=m.group(1))
+    if has(r"tidy|organi[sz]e|clean ?up|sort") and has(r"download|desktop|folder|files"):
+        add("organize_folder", folder="Desktop" if has(r"desktop") and not has(r"download") else "Downloads")
+    m = re.search(r"\b(?:open|launch|start|run)\s+(?:the\s+|my\s+)?([a-z0-9+ .-]+?)(?:\s+and\b|,|$)", text.lower().strip())
+    if m and not has(r"\binstall"):
+        add("open_app", name=m.group(1).strip())
+    if has(r"show (the )?desktop|minimi[sz]e (all|every)|hide (all|every)"):
+        add("show_desktop")
+    if has(r"\b(memory|ram|cpu|battery|storage|slow)\b|disk space|how is my (pc|computer)"):
+        add("system_status")
+    return steps
+
+
+# --------------------------------------------------------------------------
+# AI backends
+# --------------------------------------------------------------------------
+def post_json(url, payload, headers=None, timeout=120):
+    req = urllib.request.Request(url, data=json.dumps(payload).encode(),
+                                 headers={"content-type": "application/json", **(headers or {})})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read())
+
+
+def ollama_ready(cfg):
+    try:
+        with urllib.request.urlopen(cfg["ollama_url"] + "/api/tags", timeout=2) as r:
+            models = [m.get("name", "") for m in json.loads(r.read()).get("models", [])]
+        return any(m == cfg["local_model"] or m.split(":")[0] == cfg["local_model"].split(":")[0]
+                   for m in models)
+    except (OSError, ValueError):
+        return False
+
+
+class Local:
+    name = "local AI"
+
+    def __init__(self, cfg):
+        self.cfg = cfg
+        self.tools = [{"type": "function", "function": {
+            "name": n, "description": d,
+            "parameters": {"type": "object", "properties": p, "required": list(p)[:1] if n != "organize_folder" else []}}}
+            for n, d, p, _ in TOOLS]
+
+    def run(self, text, call_tool):
+        msgs = [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": text}]
+        for _ in range(6):
+            r = post_json(self.cfg["ollama_url"] + "/api/chat",
+                          {"model": self.cfg["local_model"], "messages": msgs, "tools": self.tools,
+                           "stream": False, "think": False})
+            msg = r.get("message", {})
+            calls = msg.get("tool_calls") or []
+            msgs.append(msg)
+            if not calls:
+                return re.sub(r"<think>.*?</think>", "", msg.get("content", ""), flags=re.S).strip()
+            for c in calls:
+                fn = c.get("function", {})
+                args = fn.get("arguments") or {}
+                if isinstance(args, str):
+                    args = json.loads(args or "{}")
+                msgs.append({"role": "tool", "tool_name": fn.get("name"),
+                             "content": call_tool(fn.get("name"), args)})
+        return "Done."
+
+
+class Cloud:
+    name = "cloud AI"
+    URL = "https://api.anthropic.com/v1/messages"
+
+    def __init__(self, cfg, key):
+        self.cfg, self.key = cfg, key
+        self.tools = [{"name": n, "description": d,
+                       "input_schema": {"type": "object", "properties": p}} for n, d, p, _ in TOOLS]
+
+    def run(self, text, call_tool):
+        msgs = [{"role": "user", "content": text}]
+        for _ in range(6):
+            r = post_json(self.URL, {"model": self.cfg["cloud_model"], "max_tokens": 1024,
+                                     "system": SYSTEM_PROMPT, "tools": self.tools, "messages": msgs},
+                          headers={"x-api-key": self.key, "anthropic-version": "2023-06-01"})
+            content = r.get("content", [])
+            msgs.append({"role": "assistant", "content": content})
+            uses = [b for b in content if b.get("type") == "tool_use"]
+            if not uses:
+                return " ".join(b.get("text", "") for b in content if b.get("type") == "text").strip()
+            msgs.append({"role": "user", "content": [
+                {"type": "tool_result", "tool_use_id": u["id"], "content": call_tool(u["name"], u.get("input") or {})}
+                for u in uses]})
+        return "Done."
+
+
+class Rules:
+    name = "built-in rules"
+
+    def run(self, text, call_tool):
+        steps = rule_plan(text)
+        if not steps:
+            return ("I didn't understand that one. I can change the theme, accent colour, layout and "
+                    "glass, open or install apps, tidy Downloads and check how the PC is doing.")
+        results = [call_tool(n, a) for n, a in steps]
+        return "Done." if results else ""
+
+
+def pick_backend(cfg, want=None):
+    want = want or cfg["backend"]
+    key = cloud_key()
+    if want in ("auto", "local") and ollama_ready(cfg):
+        return Local(cfg)
+    if want in ("auto", "cloud") and key:
+        return Cloud(cfg, key)
+    return Rules()
+
+
+# --------------------------------------------------------------------------
+# Talking to the person: terminal or pop-ups
+# --------------------------------------------------------------------------
+class Terminal:
+    def say(self, text):
+        print(text, flush=True)
+
+    def confirm(self, text):
+        if not sys.stdin.isatty():
+            self.say(text + " (skipped: no one to ask)")
+            return False
+        return input(text + " [y/N] ").strip().lower() in ("y", "yes")
+
+
+class Popup:
+    def say(self, text):
+        subprocess.run(["notify-send", "-a", "Ultima Assistant", "-i", "ultima-os", "Ultima Assistant", text])
+
+    def confirm(self, text):
+        return subprocess.run(["kdialog", "--title", "Ultima Assistant", "--yesno", text]).returncode == 0
+
+    def ask(self):
+        r = subprocess.run(["kdialog", "--title", "Ultima Assistant", "--inputbox",
+                            "What should I do?"], capture_output=True, text=True)
+        return r.stdout.strip() if r.returncode == 0 else ""
+
+
+DESCRIBE = {
+    "set_layout": lambda a: f"Switch to the {a.get('layout')} layout",
+    "set_theme": lambda a: f"Switch to {a.get('mode')} mode",
+    "set_accent": lambda a: f"Change the accent colour to {a.get('color')}",
+    "set_glass": lambda a: f"Set the glass to {a.get('level')}",
+    "open_app": lambda a: f"Open {a.get('name')}",
+    "install_app": lambda a: f"Install {a.get('name')} from Flathub",
+    "install_windows_app": lambda a: f"Install the Windows program {a.get('path')}",
+    "organize_folder": lambda a: f"Move pictures, documents, music and videos out of {a.get('folder') or 'Downloads'}",
+    "show_desktop": lambda a: "Show the desktop",
+    "system_status": lambda a: "Check how the PC is doing",
+}
+
+
+def handle(text, ui, cfg, actions, backend=None):
+    backend = backend or pick_backend(cfg)
+
+    def call_tool(name, args):
+        if name not in DESCRIBE:
+            return f"unknown tool {name}"
+        args = {k: v for k, v in (args or {}).items() if k in dict((n, p) for n, _, p, _ in TOOLS)[name]}
+        label = DESCRIBE[name](args)
+        if name in RISKY and cfg.get("ask_before_changes", True) and not actions.dry_run:
+            if not ui.confirm(f"{label}?"):
+                ui.say(f"  skipped: {label}")
+                return "the user said no, so this was not done"
+        try:
+            result = getattr(actions, name)(**args)
+        except Exception as e:  # report, never crash the conversation
+            result = f"failed: {e}"
+        ui.say(f"  ✓ {label}: {result}" if not str(result).startswith(("failed", "no app", "nothing")) else f"  ✗ {label}: {result}")
+        return str(result)
+
+    try:
+        reply = backend.run(text, call_tool)
+    except (OSError, ValueError, KeyError) as e:
+        if isinstance(backend, Rules):
+            raise
+        ui.say(f"({backend.name} is not answering: {e}. Using built-in rules.)")
+        reply = Rules().run(text, call_tool)
+    if reply:
+        ui.say(reply)
+    return reply
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Ask your PC to do things in plain words.")
+    ap.add_argument("request", nargs="*", help="what to do, for example: make it dark")
+    ap.add_argument("--quick", action="store_true", help="ask in a small pop-up window")
+    ap.add_argument("--dry-run", action="store_true", help="show the steps without doing them")
+    ap.add_argument("--backend", choices=["auto", "local", "cloud", "rules"], help="where the AI runs")
+    ap.add_argument("--status", action="store_true", help="show which AI is available")
+    a = ap.parse_args(argv)
+    cfg = load_config()
+    if a.backend:
+        cfg["backend"] = a.backend
+    actions = Actions(dry_run=a.dry_run)
+
+    if a.status:
+        print(f"Local AI ({cfg['local_model']} via Ollama): {'ready' if ollama_ready(cfg) else 'not ready, run ultima-ai-setup'}")
+        print(f"Cloud AI ({cfg['cloud_model']}): {'key found' if cloud_key() else 'no key (optional)'}")
+        print(f"Using now: {pick_backend(cfg).name}")
+        return 0
+    if a.quick:
+        ui = Popup()
+        text = ui.ask()
+        if text:
+            handle(text, ui, cfg, actions)
+        return 0
+    ui = Terminal()
+    if a.request:
+        handle(" ".join(a.request), ui, cfg, actions)
+        return 0
+    backend = pick_backend(cfg)
+    ui.say(f"Ultima Assistant ({backend.name}). Tell me what to do, or press Ctrl+D to leave.")
+    while True:
+        try:
+            text = input("› ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return 0
+        if text:
+            handle(text, ui, cfg, actions, backend)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

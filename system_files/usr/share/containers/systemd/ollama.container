@@ -1,0 +1,20 @@
+# Local AI for Ultima Assistant. Runs Ollama in a container, reachable only
+# from this PC (127.0.0.1:11434). Models are kept in the "ollama-models" volume.
+[Unit]
+Description=Ollama, the local AI behind Ultima Assistant
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+Image=docker.io/ollama/ollama:latest
+ContainerName=ollama
+PublishPort=127.0.0.1:11434:11434
+Volume=ollama-models:/root/.ollama
+AutoUpdate=registry
+
+[Service]
+Restart=on-failure
+TimeoutStartSec=1800
+
+[Install]
+WantedBy=multi-user.target

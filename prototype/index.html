@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ultima OS prototype</title>
-<meta name="claude:search" content="A clickable prototype of the Ultima OS desktop running in the browser. Open apps from the dock, drag windows, search with Ctrl+Space, and switch between a Windows 12 style floating centered taskbar with start menu and widgets, a classic Windows taskbar, and a macOS-style top bar and dock. Looks like a polished desktop operating system with frosted glass panels.">
+<meta name="claude:search" content="A clickable prototype of the Ultima OS desktop running in the browser. Open apps from the dock, drag windows, search with Ctrl+Space, and switch between a Windows 12 style floating centered taskbar with start menu and widgets, a classic Windows taskbar, and a macOS-style top bar and dock. Looks like a polished desktop operating system with liquid glass panels that refract the wallpaper, and an agentic Ultima Assistant that plans and carries out tasks such as installing apps, tidying Downloads and changing the theme.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -12,7 +12,8 @@
 /* VOICE  a shipped product mock-up: the desktop itself, nothing around it
    IDEA   the Ultima OS desktop as a person would meet it after install
    PICTURE the whole screen: wallpaper, frosted bars, real windows, dock
-   COLOUR  wallpaper blue, violet, cyan fields; frosted white or graphite glass; one accent (user-set)
+   COLOUR  wallpaper blue, violet, cyan fields; liquid glass (clear, refracting, specular rim) over it; one accent (user-set)
+   AGENT   Ultima Assistant: a glowing orb; plans shown as live checklists; asks before installs and file moves
    TYPE    Inter for the system, JetBrains Mono for the terminal
    LAYOUT  Polished: top bar + floating dock; Familiar: one bottom taskbar. Phone: windows fill the width */
 :root{color-scheme:light dark}
@@ -24,9 +25,9 @@ body{font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;padding:0}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.desk{--accent:#3a78f0;--ink:#15171e;--ink2:#5b6070;--glass:rgba(255,255,255,.66);--glass2:rgba(250,251,255,.94);--line:rgba(20,24,40,.12);--win:#fbfbfd;--side:#f1f2f6;--hover:rgba(20,24,40,.07);--shadow:0 18px 50px rgba(20,30,70,.28),0 2px 8px rgba(20,30,70,.12);position:fixed;inset:0;color:var(--ink);overflow:hidden;
+.desk{--accent:#3a78f0;--ink:#15171e;--ink2:#5b6070;--glass:rgba(255,255,255,.66);--glass2:rgba(250,251,255,.94);--line:rgba(20,24,40,.12);--win:#fbfbfd;--side:#f1f2f6;--hover:rgba(20,24,40,.07);--shadow:0 18px 50px rgba(20,30,70,.28),0 2px 8px rgba(20,30,70,.12);--lgt:rgba(255,255,255,.34);--lgt2:rgba(248,250,255,.66);--lgline:rgba(255,255,255,.6);--spec:rgba(255,255,255,.9);--lgb:14px;position:fixed;inset:0;color:var(--ink);overflow:hidden;
 background:radial-gradient(90% 110% at 0% 0%,#7ea2ff 0,transparent 62%),radial-gradient(80% 100% at 100% 22%,#bd94ff 0,transparent 60%),radial-gradient(80% 90% at 55% 115%,#78d8ec 0,transparent 62%),radial-gradient(50% 50% at 45% 45%,#f5f6ff 0,transparent 100%),#e6ecfb}
-.desk.dark{--ink:#eef0f7;--ink2:#a3a9bb;--glass:rgba(28,31,46,.62);--glass2:rgba(34,37,54,.94);--line:rgba(255,255,255,.12);--win:#1d2030;--side:#232638;--hover:rgba(255,255,255,.08);--shadow:0 18px 50px rgba(0,0,0,.55),0 2px 8px rgba(0,0,0,.4);
+.desk.dark{--ink:#eef0f7;--ink2:#a3a9bb;--glass:rgba(28,31,46,.62);--glass2:rgba(34,37,54,.94);--line:rgba(255,255,255,.12);--win:#1d2030;--side:#232638;--hover:rgba(255,255,255,.08);--shadow:0 18px 50px rgba(0,0,0,.55),0 2px 8px rgba(0,0,0,.4);--lgt:rgba(24,28,46,.38);--lgt2:rgba(28,31,48,.7);--lgline:rgba(255,255,255,.2);--spec:rgba(255,255,255,.42);
 background:radial-gradient(90% 110% at 0% 0%,#2346be 0,transparent 62%),radial-gradient(80% 100% at 100% 22%,#5e2daf 0,transparent 60%),radial-gradient(80% 90% at 55% 115%,#137391 0,transparent 62%),#0e1226}
 .glass{background:var(--glass);backdrop-filter:blur(26px) saturate(180%);-webkit-backdrop-filter:blur(26px) saturate(180%);border:1px solid var(--line)}
 /* top bar */
@@ -93,6 +94,8 @@ background:radial-gradient(90% 110% at 0% 0%,#2346be 0,transparent 62%),radial-g
 .familiar #cc{top:auto;bottom:56px}
 /* windows */
 #wins{position:absolute;inset:0}
+.wall{position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%201600%20900%27%20preserveAspectRatio%3D%27xMidYMid%20slice%27%3E%3Cg%20fill%3D%27none%27%20stroke%3D%27white%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M-100%20720C260%20560%20520%20820%20860%20640S1400%20300%201720%20420%27%20stroke-width%3D%2770%27%20opacity%3D%27.16%27/%3E%3Cpath%20d%3D%27M-100%20760C280%20610%20540%20860%20880%20690S1420%20360%201720%20470%27%20stroke-width%3D%273%27%20opacity%3D%27.5%27/%3E%3Cpath%20d%3D%27M-80%20200C300%2060%20620%20300%20900%20180S1350%20-20%201700%20120%27%20stroke-width%3D%2740%27%20opacity%3D%27.13%27/%3E%3Cpath%20d%3D%27M-80%20236C300%20100%20620%20336%20900%20216S1350%2020%201700%20156%27%20stroke-width%3D%272.5%27%20opacity%3D%27.45%27/%3E%3Cpath%20d%3D%27M200%20980C420%20700%20700%20600%201000%20760S1500%20980%201700%20820%27%20stroke-width%3D%272%27%20opacity%3D%27.35%27/%3E%3C/g%3E%3Ccircle%20cx%3D%271210%27%20cy%3D%27250%27%20r%3D%27120%27%20fill%3D%27white%27%20opacity%3D%27.12%27/%3E%3Ccircle%20cx%3D%27300%27%20cy%3D%27520%27%20r%3D%2760%27%20fill%3D%27white%27%20opacity%3D%27.1%27/%3E%3C/svg%3E") center/cover no-repeat;pointer-events:none}
+.dark .wall{opacity:.55}
 .win{position:absolute;display:flex;flex-direction:column;background:var(--win);border-radius:12px;box-shadow:var(--shadow);border:1px solid var(--line);overflow:hidden;animation:pop .22s cubic-bezier(.2,.9,.3,1.2)}
 .familiar .win{border-radius:8px}
 .ultima .win.maxed{top:0!important;height:calc(100% - 74px)!important}
@@ -132,7 +135,7 @@ background:radial-gradient(90% 110% at 0% 0%,#2346be 0,transparent 62%),radial-g
 .item span{overflow-wrap:anywhere}
 h2{margin:0 0 6px;font-size:22px;line-height:1.15;letter-spacing:-.01em}
 .muted{color:var(--ink2)}
-.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:16px 0}
 .card{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--side)}
 .card b{display:block;margin-bottom:2px}
 .card p{margin:0 0 10px;font-size:12.5px;color:var(--ink2)}
@@ -199,6 +202,58 @@ textarea.np{width:100%;height:100%;border:0;resize:none;padding:10px 12px;font:1
 .note{position:absolute;right:12px;bottom:92px;font-size:12px;color:var(--ink2);z-index:1}
 .familiar .note{bottom:56px}
 .ultima .note{bottom:74px}
+/* liquid glass: clear tint, refraction (Chromium), specular rim, a sheen that follows the pointer */
+#desk .lg{background:var(--lgt);backdrop-filter:blur(var(--lgb)) saturate(200%) brightness(1.05);-webkit-backdrop-filter:blur(var(--lgb)) saturate(200%) brightness(1.05);border:1px solid var(--lgline);box-shadow:inset 0 1px 0 var(--spec),inset 0 -1px 1px rgba(255,255,255,.16),inset 1px 0 0 rgba(255,255,255,.18),inset -1px 0 0 rgba(255,255,255,.12),0 14px 40px rgba(10,20,60,.24)}
+#desk .lg::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:0;background:radial-gradient(260px 140px at var(--mx,30%) var(--my,-10%),rgba(255,255,255,.42),transparent 70%),linear-gradient(180deg,rgba(255,255,255,.2),transparent 42%);mix-blend-mode:soft-light}
+#desk .lg>*{position:relative;z-index:1}
+#desk .lg.pop,#desk #toast.lg{background:var(--lgt2);--lgb:30px}
+#desk #spot.lg>.ico{position:absolute}
+#desk.glass-frosted .lg::before,#desk.glass-off .lg::before{display:none}
+#desk.glass-frosted .lg{--lgt:var(--glass)}
+#desk.glass-off .lg{background:var(--glass2);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:var(--shadow);border-color:var(--line)}
+#desk.glass-off .lg.pop{background:var(--win)}
+.glass-liquid .win{background:color-mix(in srgb,var(--win) 74%,transparent);backdrop-filter:blur(36px) saturate(180%);-webkit-backdrop-filter:blur(36px) saturate(180%);box-shadow:inset 0 1px 0 var(--spec),var(--shadow);border-color:var(--lgline)}
+.glass-liquid .side{background:color-mix(in srgb,var(--side) 45%,transparent)}
+.glass-liquid .card,.glass-liquid .wcard{background:color-mix(in srgb,var(--win) 55%,transparent)}
+.glass-liquid .term{background:rgba(14,16,26,.86)}
+.glass-liquid .start-page{background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 16%,transparent),transparent)}
+/* assistant */
+.orb{display:block;width:24px;height:24px;border-radius:50%;position:relative;background:conic-gradient(#5ea0ff,#b07cff,#ff7ac8,#ffc46b,#5ee0d0,#5ea0ff);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.65),0 0 14px rgba(150,120,255,.6);animation:spin 7s linear infinite}
+.orb::after{content:"";position:absolute;inset:3px;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(255,255,255,.95),rgba(255,255,255,.25) 45%,transparent 70%)}
+.orb.sm{width:17px;height:17px}.orb.lgo{width:34px;height:34px;flex:none}
+.busy .orb,.orb.busy{animation-duration:1.1s;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.65),0 0 22px rgba(170,120,255,.9)}
+@keyframes spin{to{transform:rotate(1turn)}}
+#aibtn{width:44px}
+#assist{right:12px;top:12px;bottom:76px;width:min(400px,calc(100% - 24px));padding:0;overflow:hidden}
+#assist.open{display:flex;flex-direction:column;animation:slidel .24s ease}
+@keyframes slidel{from{opacity:0;transform:translateX(18px)}}
+.familiar #assist{top:8px;bottom:56px}
+#desk:not(.ultima):not(.familiar) #assist{top:38px;bottom:92px;right:8px}
+.as-head{display:flex;align-items:center;gap:10px;padding:14px 14px 10px}
+.as-head div{flex:1}
+.as-head small{display:block;color:var(--ink2);font-size:12px}
+.as-x{width:30px;height:30px;border-radius:8px;font-size:18px;line-height:1}
+.as-x:hover{background:var(--hover)}
+#as-log{flex:1;overflow:auto;padding:4px 14px 10px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:92%;padding:9px 12px;border-radius:14px;font-size:13.5px}
+.msg.u{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:5px}
+.msg.a{align-self:flex-start;background:color-mix(in srgb,var(--win) 62%,transparent);border:1px solid var(--line);border-bottom-left-radius:5px}
+.msg p{margin:0}.msg p+p,.msg p+ol,.msg ol+p,.msg p+.acts{margin-top:8px}
+.plan{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.plan li{display:flex;gap:8px;align-items:flex-start;font-size:13px}
+.plan li::before{content:"";flex:none;width:14px;height:14px;margin-top:2px;border-radius:50%;border:1.6px solid var(--ink2);opacity:.55}
+.plan li.run::before{border-color:var(--accent) transparent var(--accent) var(--accent);opacity:1;animation:spin .8s linear infinite}
+.plan li.ok::before{content:"✓";border:0;background:#12a594;color:#fff;font-size:10px;line-height:14px;text-align:center;opacity:1}
+.plan li.skip{color:var(--ink2);text-decoration:line-through}
+.plan li.skip::before{opacity:.35}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.chips{display:flex;gap:6px;flex-wrap:wrap;padding:0 14px 10px}
+.chips button{padding:5px 10px;border-radius:14px;font-size:12px;background:color-mix(in srgb,var(--win) 55%,transparent);border:1px solid var(--line)}
+.chips button:hover{background:var(--hover)}
+#as-form{display:flex;gap:8px;padding:10px 14px 14px;border-top:1px solid var(--line)}
+#as-q{flex:1;height:38px;border-radius:19px;border:1px solid var(--line);background:color-mix(in srgb,var(--win) 70%,transparent);padding:0 14px;outline:0}
+#as-q:focus{border-color:var(--accent)}
+#as-form .btn{width:38px;height:38px;padding:0;border-radius:50%;font-size:16px}
 @media(max-width:700px){.split{grid-template-columns:120px minmax(0,1fr)}.cards{grid-template-columns:1fr}#tsearch,.wx>span:last-child,#tclock{display:none}.ultima #taskbar{left:6px;right:6px}.rec{grid-template-columns:1fr}#appname~.m{display:none}}
 @media(max-width:520px){.ultima #taskbar{display:flex;justify-content:center}.ultima .tz.l,.ultima .tz.r,.familiar .tz.r{display:none}#ttasks .tb-btn{min-width:34px}.split{grid-template-columns:minmax(0,1fr)}.side{display:none}.layouts{grid-template-columns:1fr 1fr}#dock{gap:3px;padding:6px}.note{display:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -206,12 +261,13 @@ textarea.np{width:100%;height:100%;border:0;resize:none;padding:10px 12px;font:1
 </head>
 <body>
 <div id="desk" class="desk">
-  <header id="bar" class="glass">
+  <header id="bar" class="glass lg">
     <button class="m" id="logo" aria-label="Ultima menu" aria-expanded="false"></button>
     <span class="m" id="appname">Files</span>
     <span class="m">File</span><span class="m">Edit</span><span class="m">View</span><span class="m">Window</span><span class="m">Help</span>
     <span class="sp"></span>
     <span class="tray">
+      <button class="ic" id="b-ai" aria-label="Ultima Assistant (Ctrl+Shift+Space)"><span class="orb sm"></span></button>
       <button class="ic" id="b-search" aria-label="Search (Ctrl+Space)"></button>
       <span class="ic" id="b-wifi" aria-label="Wi-Fi"></span>
       <span class="ic" id="b-bat" aria-label="Battery"></span>
@@ -219,15 +275,16 @@ textarea.np{width:100%;height:100%;border:0;resize:none;padding:10px 12px;font:1
     </span>
     <span id="clock"></span>
   </header>
+  <div class="wall" aria-hidden="true"></div>
   <main id="wins"></main>
-  <p class="note">Prototype of Ultima OS. Ctrl+Space searches.</p>
-  <nav id="dock" class="glass" aria-label="Dock"></nav>
-  <footer id="taskbar" class="glass">
+  <p class="note">Prototype of Ultima OS. Ctrl+Space searches, Ctrl+Shift+Space asks the assistant.</p>
+  <nav id="dock" class="glass lg" aria-label="Dock"></nav>
+  <footer id="taskbar" class="glass lg">
     <div class="tz l"><button class="tb-btn wx" id="wxbtn" aria-label="Widgets"><span class="sun"></span><span><b>24°</b><small>Sunny</small></span></button></div>
-    <div class="tz c"><button class="tb-btn" id="startbtn" aria-label="Start"></button><input id="tsearch" placeholder="Search" aria-label="Search"><span id="ttasks" style="display:flex;gap:2px"></span></div>
+    <div class="tz c"><button class="tb-btn" id="startbtn" aria-label="Start"></button><button class="tb-btn" id="aibtn" aria-label="Ultima Assistant (Ctrl+Shift+Space)" title="Ultima Assistant"><span class="orb"></span></button><input id="tsearch" placeholder="Search" aria-label="Search"><span id="ttasks" style="display:flex;gap:2px"></span></div>
     <div class="tz r"><span class="tb-btn" id="t-wifi"></span><span class="tb-btn" id="t-bat"></span><span id="tclock"></span><button class="tb-btn" id="t-cc" aria-label="Quick settings"></button></div>
   </footer>
-  <div id="appmenu" class="pop glass" role="menu">
+  <div id="appmenu" class="pop lg" role="menu">
     <button data-act="about">About this computer</button>
     <button data-act="settings">System settings…</button>
     <button data-act="store">App Store…</button>
@@ -236,12 +293,12 @@ textarea.np{width:100%;height:100%;border:0;resize:none;padding:10px 12px;font:1
     <hr>
     <button data-act="lock">Lock screen</button>
   </div>
-  <div id="spot" class="pop" role="dialog" aria-label="Search">
+  <div id="spot" class="pop lg" role="dialog" aria-label="Search">
     <span class="ico"></span>
     <input id="spotq" placeholder="Search apps, files and actions" autocomplete="off">
     <ul id="spotr"></ul>
   </div>
-  <div id="start" class="pop" role="dialog" aria-label="Start menu">
+  <div id="start" class="pop lg" role="dialog" aria-label="Start menu">
     <input id="ssearch" class="ssearch" placeholder="Search apps, files and settings" autocomplete="off">
     <b>Pinned</b>
     <div class="grid" id="pinned"></div>
@@ -249,7 +306,7 @@ textarea.np{width:100%;height:100%;border:0;resize:none;padding:10px 12px;font:1
     <div class="rec" id="rec"></div>
     <div class="foot"><span><b>ultima</b> <span class="muted">· local account</span></span><button class="btn ghost" data-open="settings">Settings</button></div>
   </div>
-  <div id="cc" class="pop" role="dialog" aria-label="Control center">
+  <div id="cc" class="pop lg" role="dialog" aria-label="Control center">
     <div class="tgl">
       <button class="on" data-t="wifi">Wi-Fi<br></button>
       <button class="on" data-t="bt">Bluetooth</button>
@@ -260,7 +317,7 @@ textarea.np{width:100%;height:100%;border:0;resize:none;padding:10px 12px;font:1
     <div class="slab">Sound<input type="range" id="vol" min="0" max="100" value="55" aria-label="Volume"></div>
     <div class="slab">Layout<div class="seg" id="ccseg" style="display:flex;margin-top:6px"><button data-m="ultima" style="flex:1">Ultima</button><button data-m="familiar" style="flex:1">Familiar</button><button data-m="polished" style="flex:1">Polished</button></div></div>
   </div>
-  <div id="widgets" class="pop" role="dialog" aria-label="Widgets">
+  <div id="widgets" class="pop lg" role="dialog" aria-label="Widgets">
     <div class="wcard wx-big"><span class="sun big"></span><div><b style="font-size:30px">24°</b><br><span class="muted">Sunny, feels like 26°</span></div><small class="muted">Sample weather</small></div>
     <div class="wgrid">
       <div class="wcard"><b>Today</b><div class="ev"><i style="background:#3a78f0"></i>09:30 Design review</div><div class="ev"><i style="background:#12a594"></i>13:00 Lunch with Sam</div><div class="ev"><i style="background:#f76b15"></i>16:00 Ship build 0.2</div></div>
@@ -268,7 +325,13 @@ textarea.np{width:100%;height:100%;border:0;resize:none;padding:10px 12px;font:1
     </div>
     <div class="wcard"><b>Headlines</b><p class="muted" style="margin:6px 0 0">Sample stories: Open-source desktops reach new highs · Ten tips for faster laptops · Weekend photo contest winners</p></div>
   </div>
-  <div id="toast" role="status"></div>
+  <div id="assist" class="pop lg" role="dialog" aria-label="Ultima Assistant">
+    <div class="as-head"><span class="orb lgo"></span><div><b>Ultima Assistant</b><small id="as-ctx">Local AI on this PC</small></div><button class="as-x" aria-label="Close assistant">×</button></div>
+    <div id="as-log" aria-live="polite"></div>
+    <div class="chips" id="as-chips"></div>
+    <form id="as-form"><input id="as-q" placeholder="Ask Ultima to do something" autocomplete="off" aria-label="Ask Ultima Assistant"><button class="btn" aria-label="Send">↑</button></form>
+  </div>
+  <div id="toast" class="lg" role="status"></div>
 </div>
 <script>
 {
@@ -278,7 +341,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 
 // ---------- settings (remembered in this browser only) ----------
 const KEY='ultima-proto-v2';
-let S={mode:'ultima',theme:'auto',accent:'#3a78f0',dock:46,anim:true};
+let S={mode:'ultima',theme:'auto',accent:'#3a78f0',dock:46,anim:true,glass:'liquid',ai:'local'};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const ACCENTS=['#3a78f0','#8b5cf6','#e5484d','#f76b15','#12a594','#d6409f'];
@@ -296,6 +359,7 @@ const G={
  folder:['#6ea1ff','#4f8dfb','<path d="M8 13h9l3 3h12v14H8z" fill="#fff" opacity=".35"/>'],
  doc:['#ffffff','#e9edf5','<path d="M13 14h14M13 19h14M13 24h9" stroke="#9aa3b8" stroke-width="2" stroke-linecap="round"/>'],
  exe:['#e9f7f4','#c9ece5','<path d="M12 13h7v7h-7zM21 13h7v7h-7zM12 22h7v7h-7zM21 22h7v7h-7z" fill="#12a594"/>'],
+ ai:['#7b8cff','#c06cf0','<path d="M20 9l2.6 7.4L30 19l-7.4 2.6L20 29l-2.6-7.4L10 19l7.4-2.6z" fill="#fff"/><circle cx="29" cy="11" r="2" fill="#fff" opacity=".8"/>'],
  img:['#ffe1c2','#ffc08a','<circle cx="15" cy="15" r="3" fill="#f2572c"/><path d="M9 29l8-9 5 5 4-4 6 8z" fill="#f76b15"/>']
 };
 let gid=0;
@@ -339,12 +403,13 @@ const APPS={
    <div class="card"><b>Polished</b><p>A top bar and a floating dock, like a Mac.</p><button class="btn" data-act="polished">Use Polished</button></div>
   </div>
   <p class="muted">Windows apps install with a double-click, and everything can be scripted from the <button class="btn ghost" data-open="terminal" style="min-height:26px;padding:0 10px">Terminal</button></p>
+  <p class="muted">Or press the glowing orb on the taskbar and ask Ultima Assistant, for example “tidy my Downloads and make it dark”.</p>
   <p class="muted">Try Ctrl+Space to search, drag a window by its title bar, or open Downloads in Files and double-click an .exe.</p></div>`},
  files:{name:'Files',w:640,h:400,render:w=>{const cur=w.dataset.dir||'Home';return `<div class="split"><div class="side"><h4>Places</h4>${Object.keys(FS).map(k=>`<button data-dir="${esc(k)}" class="${k===cur?'sel':''}">${esc(k)}</button>`).join('')}</div><div><div class="grid">${FS[cur].map(([t,n])=>`<button class="item" data-file="${esc(n)}" data-kind="${t}">${icon(t,44)}<span>${esc(n)}</span></button>`).join('')}</div></div></div>`}},
  browser:{name:'Browser',w:680,h:440,render:()=>`<div style="display:flex;flex-direction:column;height:100%"><div style="display:flex;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line)"><span class="url">ultima://start</span></div><div class="start-page" style="flex:1"><h2>Search the web</h2><input aria-label="Search the web" placeholder="Type a search or address"><div class="tiles"><div><b style="background:#e5484d">Y</b>Videos</div><div><b style="background:#3a78f0">M</b>Mail</div><div><b style="background:#12a594">D</b>Docs</div><div><b style="background:#8b5cf6">N</b>News</div></div></div></div>`},
  terminal:{name:'Terminal',w:620,h:380,render:()=>`<div class="term"><pre class="out"></pre><div class="in"><span class="p">ultima@ultima:~$</span><input aria-label="Terminal input" spellcheck="false" autocomplete="off"></div></div>`,init:initTerm},
  store:{name:'App Store',w:600,h:440,render:()=>`<div class="pad"><h2>App Store</h2><p class="muted">Apps from Flathub, sandboxed and updated for you.</p>${STORE.map(([n,d,ic,inst],i)=>`<div class="row">${icon(ic,40)}<div class="grow"><b>${esc(n)}</b><small>${esc(d)}</small><div class="bar" hidden><i></i></div></div><button class="btn${inst?' ghost':''}" data-inst="${i}" ${inst?'disabled':''}>${inst?'Installed':'Install'}</button></div>`).join('')}</div>`},
- settings:{name:'Settings',w:640,h:470,render:w=>{const sec=w.dataset.sec||'Appearance';return `<div class="split"><div class="side"><h4>System</h4>${['Appearance','Shortcuts','About'].map(k=>`<button data-sec="${k}" class="${k===sec?'sel':''}">${k}</button>`).join('')}</div><div class="pad">${SETTINGS[sec]()}</div></div>`}},
+ settings:{name:'Settings',w:640,h:470,render:w=>{const sec=w.dataset.sec||'Appearance';return `<div class="split"><div class="side"><h4>System</h4>${['Appearance','Assistant','Shortcuts','About'].map(k=>`<button data-sec="${k}" class="${k===sec?'sel':''}">${k}</button>`).join('')}</div><div class="pad">${SETTINGS[sec]()}</div></div>`}},
  windows:{name:'Windows Apps',w:560,h:380,render:()=>`<div class="pad"><h2>Windows apps</h2><p class="muted">Each app runs in its own Wine bottle. Double-click any .exe in Files to install it here.</p>${WAPPS.map(([n,d,st],i)=>`<div class="row">${icon('exe',40)}<div class="grow"><b>${esc(n)}</b><small>${esc(d)} · ${esc(st)}</small><div class="bar" hidden><i></i></div></div><button class="btn${st==='Ready'?'':' ghost'}" data-wrun="${i}">${st==='Ready'?'Run':'Install'}</button></div>`).join('')}</div>`},
  notepad:{name:'Notepad++ (Windows app)',w:520,h:340,dock:false,icon:'exe',render:()=>`<textarea class="np" aria-label="Notepad++ text">// Running on Ultima OS through Wine.
 // This Windows app opened like any other window.
@@ -363,12 +428,21 @@ const SETTINGS={
   </div>
   <label class="set">Theme</label>
   <div class="seg" style="margin:8px 0 18px">${['auto','light','dark'].map(t=>`<button data-theme="${t}" class="${S.theme===t?'sel':''}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div>
+  <label class="set">Glass</label>
+  <div class="seg" style="margin:8px 0 6px">${[['liquid','Liquid'],['frosted','Frosted'],['off','Solid']].map(([k,t])=>`<button data-glass="${k}" class="${S.glass===k?'sel':''}">${t}</button>`).join('')}</div>
+  <p class="muted" style="margin:0 0 18px;font-size:12.5px">${REFRACT?'Liquid glass bends the wallpaper at the edges of bars and menus.':'Liquid glass is on. Refraction needs a Chromium browser in this prototype; the real OS draws it with KWin.'}</p>
   <label class="set">Accent colour</label>
   <div class="sw">${ACCENTS.map(c=>`<button data-accent="${c}" style="background:${c}" class="${S.accent===c?'sel':''}" aria-label="Accent ${c}"></button>`).join('')}</div>
   <label class="set" for="docksz">Dock size</label>
   <input type="range" id="docksz" min="34" max="64" value="${S.dock}">`,
- Shortcuts:()=>`<h2>Shortcuts</h2>${[['Search everything','Ctrl+Space'],['Switch apps','Alt+Tab'],['Close window','Ctrl+Q'],['Show desktop','Ctrl+D'],['Change layout','ultima-layout in Terminal']].map(([a,b])=>`<div class="row"><span class="grow">${a}</span><b>${b}</b></div>`).join('')}`,
- About:()=>`<h2>Ultima OS</h2><p class="muted">Version 0.1, prototype</p>${[['Base','Fedora Atomic (Kinoite)'],['Desktop','KDE Plasma 6 with the Ultima layouts'],['Windows apps','Wine and Proton through Bottles'],['Apps','Flatpak and Flathub']].map(([a,b])=>`<div class="row"><span class="grow muted">${a}</span><b>${b}</b></div>`).join('')}`
+ Assistant:()=>`<h2>Ultima Assistant</h2><p class="muted">Ask in plain words. The assistant plans the steps, shows them, and asks before it installs apps or moves files.</p>
+  <label class="set">Where the AI runs</label>
+  <div class="seg" style="margin:8px 0 6px">${[['local','On this PC'],['both','This PC, cloud for hard tasks']].map(([k,t])=>`<button data-ai="${k}" class="${S.ai===k?'sel':''}">${t}</button>`).join('')}</div>
+  <p class="muted" style="margin:0 0 14px;font-size:12.5px">${S.ai==='local'?'Private and works offline. Uses a small model through Ollama.':'Uses the local model first. Harder requests go to the cloud with your own API key.'}</p>
+  ${[['Model on this PC','qwen3 4B (Ollama)'],['Cloud model','Claude, with your key'+(S.ai==='local'?' (off)':'')],['Asks before','Installing, deleting, moving files'],['Shortcut','Meta+Space, or Ctrl+Shift+Space here']].map(([a,b])=>`<div class="row"><span class="grow muted">${a}</span><b>${b}</b></div>`).join('')}
+  <p style="margin-top:14px"><button class="btn" data-act="assist">Open the assistant</button></p>`,
+ Shortcuts:()=>`<h2>Shortcuts</h2>${[['Search everything','Ctrl+Space'],['Ask the assistant','Ctrl+Shift+Space'],['Switch apps','Alt+Tab'],['Close window','Ctrl+Q'],['Show desktop','Ctrl+D'],['Change layout','ultima-layout in Terminal']].map(([a,b])=>`<div class="row"><span class="grow">${a}</span><b>${b}</b></div>`).join('')}`,
+ About:()=>`<h2>Ultima OS</h2><p class="muted">Version 0.1, prototype</p>${[['Base','Fedora Atomic (Kinoite)'],['Look','Liquid glass with KWin refraction'],['Assistant','Local AI first, cloud optional'],['Desktop','KDE Plasma 6 with the Ultima layouts'],['Windows apps','Wine and Proton through Bottles'],['Apps','Flatpak and Flathub']].map(([a,b])=>`<div class="row"><span class="grow muted">${a}</span><b>${b}</b></div>`).join('')}`
 };
 
 // ---------- window manager ----------
@@ -417,7 +491,9 @@ function results(q){
   {t:'Switch to Ultima layout',k:'Action',ic:'settings',go:()=>setMode('ultima')},{t:'Switch to Familiar layout',k:'Action',ic:'settings',go:()=>setMode('familiar')},{t:'Switch to Polished layout',k:'Action',ic:'settings',go:()=>setMode('polished')},
   {t:'Dark mode',k:'Action',ic:'settings',go:()=>setTheme('dark')},{t:'Light mode',k:'Action',ic:'settings',go:()=>setTheme('light')},
   ...Object.entries(FS).flatMap(([d,l])=>l.filter(f=>f[0]!=='folder').map(([t,n])=>({t:n,k:d,ic:t,go:()=>openFile(n,t)})))];
- return q?all.filter(r=>r.t.toLowerCase().includes(q)).slice(0,8):all.slice(0,7)}
+ if(!q)return all.slice(0,7);
+ const r=all.filter(r=>r.t.toLowerCase().includes(q)).slice(0,7);
+ r.push({t:`Ask Ultima: “${q}”`,k:'Assistant',ic:'ai',go:()=>ask(q)});return r}
 function drawSpot(){$('#spotr').innerHTML=hits.length?hits.map((r,i)=>`<li data-i="${i}" class="${i===hi?'sel':''}">${icon(r.ic,26)}<span>${esc(r.t)}</span><small>${esc(r.k)}</small></li>`).join(''):'<li>No results</li>'}
 function toggleSpot(force){const p=$('#spot');const on=force??!p.classList.contains('open');closePops();if(on){p.classList.add('open');$('#spotq').value='';hits=results('');hi=0;drawSpot();$('#spotq').focus()}}
 $('#spotq').addEventListener('input',e=>{hits=results(e.target.value);hi=0;drawSpot()});
@@ -438,7 +514,7 @@ function initTerm(w){
   const c=inp.value.trim();inp.value='';say(`<span class="p">ultima@ultima:~$</span> ${esc(c)}`);if(!c)return;hist.push(c);hp=hist.length;
   const [cmd,...a]=c.split(/\s+/);
   const C={
-   help:()=>'Commands: <span class="ok">fastfetch</span>, <span class="ok">ls</span>, <span class="ok">ultima-layout ultima|familiar|polished</span>, <span class="ok">flatpak install NAME</span>, <span class="ok">open APP</span>, <span class="ok">date</span>, <span class="ok">clear</span>',
+   help:()=>'Commands: <span class="ok">ask WHAT TO DO</span>, <span class="ok">fastfetch</span>, <span class="ok">ls</span>, <span class="ok">ultima-layout ultima|familiar|polished</span>, <span class="ok">flatpak install NAME</span>, <span class="ok">open APP</span>, <span class="ok">date</span>, <span class="ok">clear</span>',
    fastfetch:()=>`<span class="em">   ▄▄    ▄▄  </span>  <b>ultima</b>@<b>ultima</b>\n<span class="em">   ██    ██  </span>  OS: Ultima OS 0.1 (Fedora 44 base)\n<span class="em">   ██    ██  </span>  Desktop: KDE Plasma 6, ${S.mode} layout\n<span class="em">   ██▄  ▄██  </span>  Theme: ${S.theme}, accent ${S.accent}\n<span class="em">    ▀████▀   </span>  Apps: Flatpak, Wine via Bottles`,
    ls:()=>FS.Home.map(f=>f[0]==='folder'?`<span class="p">${esc(f[1])}/</span>`:esc(f[1])).join('  '),
    date:()=>new Date().toString(),
@@ -447,14 +523,15 @@ function initTerm(w){
    flatpak:()=>a[0]==='install'&&a[1]?`Installing ${esc(a[1])} from flathub…\n<span class="ok">Installation complete.</span>`:'Usage: flatpak install NAME',
    open:()=>{const k=Object.keys(APPS).find(k=>k===a[0]||APPS[k].name.toLowerCase()===(a.join(' ')||'').toLowerCase());if(k){openApp(k);return ''}return 'No such app. Try: open files'},
    clear:()=>{out.innerHTML='';return null},
-   echo:()=>esc(a.join(' '))
+   echo:()=>esc(a.join(' ')),
+   ask:()=>{if(!a.length)return 'Usage: ask WHAT TO DO   (for example: ask make it dark)';ask(a.join(' '));return '<span class="ok">Sent to Ultima Assistant.</span>'}
   };
   const r=C[cmd]?C[cmd]():`${esc(cmd)}: command not found`;if(r)say(r)});
  setTimeout(()=>inp.focus(),50)}
 
 // ---------- actions ----------
 function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),2600)}
-function closePops(){$$('.pop').forEach(p=>p.classList.remove('open'));$('#logo').setAttribute('aria-expanded','false');$('#startbtn').classList.remove('open')}
+function closePops(){$$('.pop').forEach(p=>p.classList.remove('open'));$('#logo').setAttribute('aria-expanded','false');$('#startbtn').classList.remove('open');$('#aibtn').classList.remove('open')}
 function setMode(m){S.mode=m;save();apply();closePops();toast({ultima:'Ultima layout: centered taskbar and start menu.',familiar:'Familiar layout: classic taskbar.',polished:'Polished layout: top bar and dock.'}[m])}
 function setTheme(t){S.theme=t;save();apply()}
 function apply(){
@@ -463,6 +540,8 @@ function apply(){
  const dark=S.theme==='dark'||(S.theme==='auto'&&(document.documentElement.dataset.theme==='dark'||(!document.documentElement.dataset.theme&&matchMedia('(prefers-color-scheme: dark)').matches)));
  desk.classList.toggle('dark',dark);
  desk.style.setProperty('--accent',S.accent);
+ ['liquid','frosted','off'].forEach(g=>desk.classList.toggle('glass-'+g,S.glass===g));
+ refract();
  $$('#ccseg button').forEach(b=>b.classList.toggle('sel',b.dataset.m===S.mode));
  $('#cc [data-t=dark]').classList.toggle('on',dark);
  const ml=$('#m-layout');ml.textContent='Switch to Ultima layout';ml.dataset.act='ultima';
@@ -473,12 +552,15 @@ function openFile(n,t){
  if(t==='img')return toast(`${n} opened in Image Viewer.`);
  toast(`${n} opened in ${/\.(xlsx|docx)$/.test(n)?'LibreOffice':'Text Editor'}.`)}
 function progress(row,done){const bar=row.querySelector('.bar'),i=bar.firstElementChild;bar.hidden=false;let p=0;const t=setInterval(()=>{p+=8+Math.random()*14;i.style.width=Math.min(p,100)+'%';if(p>=100){clearInterval(t);setTimeout(()=>{bar.hidden=true;done()},200)}},160)}
+function storeInstall(i){return new Promise(res=>{
+ if(STORE[i][3])return res();const w=openApp('store');const b=w.querySelector(`[data-inst="${i}"]`);
+ b.disabled=true;b.textContent='Installing';progress(b.closest('.row'),()=>{STORE[i][3]=true;b.textContent='Installed';b.classList.add('ghost');toast(`${STORE[i][0]} installed from Flathub.`);res()})})}
 function installExe(n){
  const name=n.startsWith('npp')?'Notepad++':n.startsWith('7z')?'7-Zip':n;
  let i=WAPPS.findIndex(w=>w[0]===name);if(i<0){WAPPS.push([name,'Installed from Downloads','Not installed']);i=WAPPS.length-1}
  if(WAPPS[i][2]==='Ready'){toast(`${name} is already installed. Opening it.`);if(name==='Notepad++')openApp('notepad');return}
  paint(open.windows);const btn=open.windows.querySelector(`[data-wrun="${i}"]`);btn.disabled=true;btn.textContent='Installing';toast(`Installing ${name} in a new Wine bottle…`);
- progress(btn.closest('.row'),()=>{WAPPS[i][2]='Ready';paint(open.windows);toast(`${name} is ready. It is also in your start menu.`)})}
+ return new Promise(res=>progress(btn.closest('.row'),()=>{WAPPS[i][2]='Ready';paint(open.windows);toast(`${name} is ready. It is also in your start menu.`);res()}))}
 desk.addEventListener('click',e=>{
  const t=e.target;
  if(e.detail===2&&t.closest('[data-file]')){openItem(e);return}
@@ -486,17 +568,21 @@ desk.addEventListener('click',e=>{
  const k=t.closest('[data-task]');if(k){const id=k.dataset.task,w=open[id];if(w&&w.classList.contains('front')&&!w.classList.contains('minned'))w.classList.add('minned');else openApp(id);syncDock();return}
  const wb=t.closest('[data-w]');if(wb){const w=wb.closest('.win');({close:()=>closeWin(w),min:()=>{w.classList.add('minned');w.classList.remove('front');syncDock()},max:()=>w.classList.toggle('maxed')})[wb.dataset.w]();return}
  const act=t.closest('[data-act]');if(act){const a=act.dataset.act;closePops();
-  ({ultima:()=>setMode('ultima'),polished:()=>setMode('polished'),familiar:()=>setMode('familiar'),about:()=>{const w=openApp('settings');w.dataset.sec='About';paint(w)},settings:()=>openApp('settings'),store:()=>openApp('store'),lock:()=>toast('Lock screen is not part of this prototype yet.'),trash:()=>toast('Trash is empty.')})[a]?.();return}
+  ({ultima:()=>setMode('ultima'),polished:()=>setMode('polished'),familiar:()=>setMode('familiar'),about:()=>{const w=openApp('settings');w.dataset.sec='About';paint(w)},settings:()=>openApp('settings'),store:()=>openApp('store'),lock:()=>toast('Lock screen is not part of this prototype yet.'),assist:()=>toggleAssist(true),trash:()=>toast('Trash is empty.')})[a]?.();return}
  const d=t.closest('[data-dir]');if(d){const w=d.closest('.win');w.dataset.dir=d.dataset.dir;paint(w);return}
  const s=t.closest('[data-sec]');if(s){const w=s.closest('.win');w.dataset.sec=s.dataset.sec;paint(w);return}
  const th=t.closest('[data-theme]');if(th){setTheme(th.dataset.theme);return}
  const ac=t.closest('[data-accent]');if(ac){S.accent=ac.dataset.accent;save();apply();return}
- const ins=t.closest('[data-inst]');if(ins){const i=+ins.dataset.inst;ins.disabled=true;ins.textContent='Installing';progress(ins.closest('.row'),()=>{STORE[i][3]=true;ins.textContent='Installed';ins.classList.add('ghost');toast(`${STORE[i][0]} installed from Flathub.`)});return}
+ const ins=t.closest('[data-inst]');if(ins){storeInstall(+ins.dataset.inst);return}
+ const gl=t.closest('[data-glass]');if(gl){S.glass=gl.dataset.glass;save();apply();return}
+ const ai=t.closest('[data-ai]');if(ai){S.ai=ai.dataset.ai;save();apply();return}
+ const sg=t.closest('[data-say]');if(sg){ask(sg.dataset.say);return}
+ const cf=t.closest('[data-ok]');if(cf){cf.closest('.acts').dispatchEvent(new CustomEvent('answer',{detail:cf.dataset.ok==='1'}));return}
  const rf=t.closest('[data-recf]');if(rf){closePops();openFile(rf.dataset.recf,rf.dataset.kind);return}
  const wr=t.closest('[data-wrun]');if(wr){const i=+wr.dataset.wrun;if(WAPPS[i][2]==='Ready'){if(WAPPS[i][0]==='Notepad++')openApp('notepad');else toast(`${WAPPS[i][0]} opened through Wine.`)}else{wr.disabled=true;wr.textContent='Installing';progress(wr.closest('.row'),()=>{WAPPS[i][2]='Ready';paint(open.windows);toast(`${WAPPS[i][0]} is ready.`)})}return}
  const tg=t.closest('[data-t]');if(tg){if(tg.dataset.t==='dark'){setTheme(desk.classList.contains('dark')?'light':'dark')}else tg.classList.toggle('on');return}
  const cm=t.closest('#ccseg [data-m]');if(cm){setMode(cm.dataset.m);return}
- if(!t.closest('.pop')&&!t.closest('#logo,#b-cc,#t-cc,#wxbtn,#b-search,#startbtn,#tsearch'))closePops()});
+ if(!t.closest('.pop')&&!t.closest('#logo,#b-cc,#t-cc,#wxbtn,#b-search,#startbtn,#tsearch,#aibtn,#b-ai'))closePops()});
 function openItem(e){const f=e.target.closest('[data-file]');if(f){const k=f.dataset.kind;if(k==='folder'){const w=f.closest('.win');if(FS[f.dataset.file]){w.dataset.dir=f.dataset.file;paint(w)}}else openFile(f.dataset.file,k)}}
 desk.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest('[data-file]'))openItem(e)});
 desk.addEventListener('input',e=>{if(e.target.id==='docksz'){S.dock=+e.target.value;save();syncDock()}});
@@ -508,12 +594,111 @@ $('#startbtn').addEventListener('click',()=>{const m=$('#start'),on=!m.classList
 $('#ssearch').addEventListener('input',e=>{const v=e.target.value;toggleSpot(true);$('#spotq').value=v;hits=results(v);drawSpot()});
 $('#rec').innerHTML=[['doc','Ultima vision.md','Documents'],['exe','npp.8.7.Installer.exe','Downloads'],['img','dock-sketch.png','Pictures'],['doc','Budget 2027.xlsx','Documents']].map(([t,n,d])=>`<button data-recf="${esc(n)}" data-kind="${t}">${icon(t,30)}<span>${esc(n)}<small>${esc(d)}</small></span></button>`).join('');
 addEventListener('keydown',e=>{
+ if(e.ctrlKey&&e.shiftKey&&e.code==='Space'){e.preventDefault();toggleAssist();return}
  if(e.ctrlKey&&e.code==='Space'){e.preventDefault();toggleSpot();return}
  if(e.key==='Escape'){closePops();return}
  if(e.key==='Meta'&&S.mode!=='polished'){$('#startbtn').click();return}
  if(e.altKey&&e.key==='Tab'){e.preventDefault();const ws=$$('.win:not(.minned)');if(ws.length>1){const f=ws.sort((a,b)=>b.style.zIndex-a.style.zIndex);front(f[f.length-1])}return}
  if(e.ctrlKey&&e.key.toLowerCase()==='q'){const f=$('.win.front');if(f){e.preventDefault();closeWin(f)}return}
  if(e.ctrlKey&&e.key.toLowerCase()==='d'){e.preventDefault();$$('.win').forEach(w=>{w.classList.add('minned');w.classList.remove('front')});syncDock()}});
+
+// ---------- liquid glass: refraction maps and pointer sheen ----------
+const REFRACT=/Chrome\//.test(navigator.userAgent)&&!/Firefox|FxiOS/.test(navigator.userAgent)&&CSS.supports('backdrop-filter','blur(1px)');
+const svgNS='http://www.w3.org/2000/svg';
+const fdefs=document.createElementNS(svgNS,'svg');fdefs.setAttribute('width','0');fdefs.setAttribute('height','0');fdefs.setAttribute('aria-hidden','true');fdefs.style.position='absolute';document.body.appendChild(fdefs);
+function lensMap(w,h,edge){
+ const ex=Math.min(.5,edge/w),ey=Math.min(.5,edge/h);
+ const st=(e,c)=>`<stop offset="0" stop-color="${c[0]}"/><stop offset="${e*.45}" stop-color="${c[1]}"/><stop offset="${e}" stop-color="${c[2]}"/><stop offset="${1-e}" stop-color="${c[2]}"/><stop offset="${1-e*.45}" stop-color="${c[3]}"/><stop offset="1" stop-color="${c[4]}"/>`;
+ const svg=`<svg xmlns="${svgNS}" width="${w}" height="${h}"><defs><linearGradient id="x">${st(ex,['#ff0000','#c00000','#800000','#400000','#000000'])}</linearGradient><linearGradient id="y" x2="0" y2="1">${st(ey,['#00ff00','#00c000','#008000','#004000','#000000'])}</linearGradient></defs><rect width="${w}" height="${h}" fill="url(#x)"/><rect width="${w}" height="${h}" fill="url(#y)" style="mix-blend-mode:screen"/></svg>`;
+ return 'data:image/svg+xml;utf8,'+encodeURIComponent(svg)}
+let fid=0;
+function lensFor(el){
+ const w=Math.round(el.offsetWidth),h=Math.round(el.offsetHeight);if(!w||!h)return;
+ if(el._lens===w+'x'+h)return;el._lens=w+'x'+h;
+ const id=el._fid||(el._fid='lgf'+(fid++));let f=fdefs.querySelector('#'+id);if(f)f.remove();
+ f=document.createElementNS(svgNS,'filter');f.id=id;f.setAttribute('x','0');f.setAttribute('y','0');f.setAttribute('width',w);f.setAttribute('height',h);f.setAttribute('filterUnits','userSpaceOnUse');f.setAttribute('color-interpolation-filters','sRGB');
+ const pop=el.classList.contains('pop'),edge=Math.min(pop?34:22,h/2.2),scale=pop?60:46;
+ f.innerHTML=`<feImage href="${lensMap(w,h,edge)}" x="0" y="0" width="${w}" height="${h}" preserveAspectRatio="none" result="m"/><feDisplacementMap in="SourceGraphic" in2="m" scale="${scale}" xChannelSelector="R" yChannelSelector="G"/>`;
+ fdefs.appendChild(f);
+ const b=pop?30:14;el.style.backdropFilter=`url(#${id}) blur(${b}px) saturate(200%) brightness(1.05)`}
+const ro=new ResizeObserver(es=>{if(desk.classList.contains('glass-liquid')&&REFRACT)es.forEach(e=>lensFor(e.target))});
+function refract(){
+ const on=REFRACT&&S.glass==='liquid';
+ $$('#desk .lg').forEach(el=>{if(on){ro.observe(el);el._lens=null;lensFor(el)}else{ro.unobserve(el);el.style.backdropFilter=''}})}
+let sheenF=0;
+desk.addEventListener('pointermove',e=>{if(sheenF||S.glass!=='liquid')return;sheenF=requestAnimationFrame(()=>{sheenF=0;
+ $$('#desk .lg').forEach(el=>{const r=el.getBoundingClientRect();if(!r.width)return;el.style.setProperty('--mx',(e.clientX-r.left)+'px');el.style.setProperty('--my',(e.clientY-r.top)+'px')})})});
+
+// ---------- Ultima Assistant (agentic) ----------
+// A stand-in for the local model: turns a request into a plan of real desktop
+// actions, shows the plan, asks before risky steps, then carries it out.
+const log=$('#as-log');
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const COLORS={blue:'#3a78f0',purple:'#8b5cf6',violet:'#8b5cf6',red:'#e5484d',orange:'#f76b15',green:'#12a594',teal:'#12a594',pink:'#d6409f'};
+const APPWORDS=[['files','files|file explorer|explorer'],['browser','browser|firefox|web'],['terminal','terminal|console|shell'],['store','app store|store'],['settings','settings'],['windows','windows apps'],['welcome','welcome']];
+const SUGGEST=['Tidy my Downloads','Set up a coding workspace','Make it dark with a purple accent','Install VLC and GIMP','Focus mode','Put my windows side by side','Make it look like classic Windows','What can you do?'];
+function toggleAssist(force){const p=$('#assist');const on=force??!p.classList.contains('open');closePops();if(on){p.classList.add('open');$('#aibtn').classList.add('open');ctx();if(!log.children.length)greet();setTimeout(()=>{$('#as-q').focus();refract()},40)}}
+function ctx(){const n=$$('.win:not(.minned)').length;$('#as-ctx').textContent=`${S.ai==='local'?'Local AI on this PC':'Local AI, cloud for hard tasks'} · sees ${n} open window${n===1?'':'s'}`}
+function bubble(cls,html){const d=document.createElement('div');d.className='msg '+cls;d.innerHTML=html;log.appendChild(d);log.scrollTop=1e9;return d}
+function greet(){bubble('a','<p>Hi, I’m Ultima. Tell me what you want done and I’ll plan it, show you the steps, and do it. I ask before installing apps or moving files.</p>');chips()}
+function chips(){$('#as-chips').innerHTML=SUGGEST.sort(()=>Math.random()-.5).slice(0,4).map(t=>`<button data-say="${esc(t)}">${esc(t)}</button>`).join('')}
+function tile(){const ws=$$('.win:not(.minned)');if(!ws.length)return;const top=S.mode==='polished'?34:8,bot=S.mode==='ultima'?74:S.mode==='familiar'?52:92;const av=innerWidth-($('#assist').classList.contains('open')&&innerWidth>900?$('#assist').offsetWidth+12:0),H=innerHeight-top-bot,n=Math.min(ws.length,3),W=(av-8*(n+1))/n;
+ ws.slice(-n).forEach((w,i)=>{w.classList.remove('maxed');Object.assign(w.style,{left:8+i*(W+8)+'px',top:top+'px',width:W+'px',height:H+'px'})});ws.slice(0,-n).forEach(w=>w.classList.add('minned'));syncDock()}
+function tidy(){const moved={Pictures:0,Documents:0};FS.Downloads=FS.Downloads.filter(([t,n])=>{if(t==='img'){FS.Pictures.push([t,n]);moved.Pictures++;return false}if(t==='doc'){FS.Documents.push([t,n]);moved.Documents++;return false}return true});
+ const w=openApp('files');w.dataset.dir='Downloads';paint(w);return moved}
+function plan(text){
+ const q=' '+text.toLowerCase().replace(/[’']/g,'')+' ',steps=[],has=r=>r.test(q);
+ const add=(label,run,risky)=>{if(!steps.some(s=>s.label===label))steps.push({label,run,risky})};
+ const dark=()=>add('Switch to dark mode',()=>setTheme('dark'));
+ if(has(/\b(coding|code|programming|developer|dev)\b/)&&has(/workspace|set ?up|setup|ready|environment/)){dark();add('Install Visual Studio Code from Flathub',()=>storeInstall(6),true);add('Open Terminal',()=>openApp('terminal'));add('Open Files',()=>openApp('files'));add('Put the windows side by side',tile)}
+ if(has(/focus|do not disturb|\bdnd\b|distraction/)){add('Turn on Do not disturb',()=>$('#cc [data-t=dnd]').classList.add('on'));add('Hide every window except the one in front',()=>{const f=$('.win.front');$$('.win').forEach(w=>{if(w!==f){w.classList.add('minned');w.classList.remove('front')}});syncDock()})}
+ if(has(/\b(dark|night)\b/))dark();
+ if(has(/\b(light|bright|day)\b (mode|theme)|\blight\b/)&&!has(/\bdark\b/))add('Switch to light mode',()=>setTheme('light'));
+ for(const [c,hex] of Object.entries(COLORS))if(has(new RegExp('\\b'+c+'\\b'))){add(`Change the accent colour to ${c}`,()=>{S.accent=hex;save();apply()});break}
+ if(has(/classic|windows 10|old windows|familiar|start (menu )?(in the )?corner/))add('Switch to the Familiar layout (classic taskbar)',()=>setMode('familiar'));
+ else if(has(/\bmac|macos|polished|\bdock\b|top bar/))add('Switch to the Polished layout (top bar and dock)',()=>setMode('polished'));
+ else if(has(/windows 12|centered|centred|ultima layout|default layout|like windows/))add('Switch to the Ultima layout (centered taskbar)',()=>setMode('ultima'));
+ if(has(/glass|transparen|translucen|see.through|blur/)){if(has(/\b(off|less|no|disable|solid|stop|remove)\b/))add('Make the glass solid',()=>{S.glass='off';save();apply()});else add('Turn on liquid glass',()=>{S.glass='liquid';save();apply()})}
+ const wantInstall=has(/install|get me|download|add\b/);
+ if(wantInstall)STORE.forEach(([n],i)=>{const k=n.toLowerCase(),alias={['visual studio code']:/vs ?code|visual studio code|code editor/}[k];if((alias||new RegExp('\\b'+k.replace(/[+]/g,'\\+')+'\\b')).test(q))add(STORE[i][3]?`${n} is already installed`:`Install ${n} from Flathub`,()=>storeInstall(i),!STORE[i][3])});
+ if(has(/notepad|installer|\.exe|7.?zip/)&&(wantInstall||has(/run|set ?up/))){const f=has(/7.?zip/)?'7z2409-x64.exe':'npp.8.7.Installer.exe';add(`Install ${f.startsWith('7z')?'7-Zip':'Notepad++'} from Downloads in a Wine bottle`,()=>installExe(f),true)}
+ if(has(/tidy|organi[sz]e|clean ?up|sort/)&&has(/download|files|folder|mess/))add('Move pictures to Pictures and documents to Documents',()=>{const m=tidy();toast(`Moved ${m.Pictures} picture${m.Pictures===1?'':'s'} and ${m.Documents} document${m.Documents===1?'':'s'} out of Downloads.`)},true);
+ const op=has(/\b(open|launch|start|show|run)\b/);if(op)APPWORDS.forEach(([id,w])=>{if(new RegExp('\\b('+w+')\\b').test(q)&&!steps.some(s=>s.label.includes(APPS[id].name)))add(`Open ${APPS[id].name}`,()=>openApp(id))});
+ if(has(/side by side|tile|arrange|split screen|snap/))add('Put the windows side by side',tile);
+ if(has(/show (the )?desktop|minimi[sz]e (all|every)|clear (my |the )?(desktop|screen)|hide (all|every)/))add('Minimise every window',()=>{$$('.win').forEach(w=>{w.classList.add('minned');w.classList.remove('front')});syncDock()});
+ if(has(/close (all|every)/))add('Close every window',()=>$$('.win').forEach(closeWin));
+ return steps}
+function answer(text){
+ const q=text.toLowerCase();
+ if(/what can you do|help|^hi|^hello|^hey/.test(q))return '<p>I can change the look (dark or light, accent colours, layouts, glass), open and arrange apps, install apps from Flathub, install Windows programs from Downloads, tidy your folders and set up workspaces. Try one of the suggestions below.</p>';
+ if(/\b(memory|ram|cpu|disk|storage|slow|battery)\b|disk space/.test(q))return `<p>Right now: CPU 18%, memory 46% (7.4 of 16 GB), disk 31% used, battery 82%. Nothing looks stuck. ${$$('.win:not(.minned)').length>3?'You have a lot of windows open; I can hide them if you like.':''}</p><p class="muted">Sample numbers in this prototype.</p>`;
+ if(/what.*(open|running)/.test(q)){const ws=$$('.win').map(w=>APPS[w.dataset.app].name);return `<p>${ws.length?'Open now: '+esc(ws.join(', '))+'.':'Nothing is open.'}</p>`}
+ return null}
+let busy=false;
+async function ask(text){
+ text=String(text).trim();if(!text)return;toggleAssist(true);if(busy)return;busy=true;
+ bubble('u',`<p>${esc(text)}</p>`);$('#as-chips').innerHTML='';$('#assist').classList.add('busy');$('#aibtn').classList.add('busy');
+ const think=bubble('a','<p class="muted">Thinking…</p>');await wait(650);
+ const steps=plan(text),info=answer(text);
+ if(!steps.length){think.innerHTML=info||`<p>I can’t do that in this prototype yet. In Ultima OS the local model handles open-ended requests; here I understand things like:</p><p class="muted">${SUGGEST.slice(0,5).map(esc).join(' · ')}</p>`;done();return}
+ think.innerHTML=`<p>Here’s my plan:</p><ol class="plan">${steps.map(s=>`<li>${esc(s.label)}</li>`).join('')}</ol>`;
+ const lis=[...think.querySelectorAll('li')],risky=steps.filter(s=>s.risky);
+ let allowed=true;
+ if(risky.length){
+  const c=bubble('a',`<p>Some steps change your PC: ${esc(risky.map(s=>s.label.replace(/^\w/,m=>m.toLowerCase())).join('; '))}. Go ahead?</p><div class="acts"><button class="btn" data-ok="1">Allow</button><button class="btn ghost" data-ok="0">Not now</button></div>`);
+  allowed=await new Promise(r=>c.querySelector('.acts').addEventListener('answer',e=>r(e.detail),{once:true}));
+  c.querySelector('.acts').innerHTML=`<span class="muted">${allowed?'Allowed.':'Skipped those steps.'}</span>`}
+ for(const [i,s] of steps.entries()){
+  if(s.risky&&!allowed){lis[i].className='skip';continue}
+  lis[i].className='run';await wait(380);
+  try{await s.run()}catch(e){console.error(e)}
+  lis[i].className='ok';await wait(160)}
+ const ok=steps.filter(s=>!(s.risky&&!allowed)).length;
+ bubble('a',`<p>Done${ok<steps.length?`: ${ok} of ${steps.length} steps, the rest skipped as you asked`:''}. ${info?'':'Anything else?'}</p>${info||''}`);done()}
+function done(){busy=false;$('#assist').classList.remove('busy');$('#aibtn').classList.remove('busy');ctx();chips();log.scrollTop=1e9}
+$('#as-form').addEventListener('submit',e=>{e.preventDefault();const v=$('#as-q').value;$('#as-q').value='';ask(v)});
+$('#aibtn').addEventListener('click',()=>toggleAssist());$('#b-ai').addEventListener('click',()=>toggleAssist());
+$('.as-x').addEventListener('click',()=>closePops());
 
 // ---------- clock ----------
 function tick(){const d=new Date();const t=d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});

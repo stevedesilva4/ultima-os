@@ -1,0 +1,26 @@
+#!/bin/bash
+# Gets the local AI ready for Ultima Assistant: starts Ollama and downloads a
+# model sized for this PC. Runs once on first boot; safe to run again.
+#   ultima-ai-setup            pick a model by memory size
+#   ultima-ai-setup MODEL      download a specific model, e.g. qwen3:8b
+set -euo pipefail
+
+mem_gb=$(awk '/MemTotal/ {print int($2/1048576)}' /proc/meminfo)
+if [ -n "${1:-}" ]; then model=$1
+elif [ "$mem_gb" -ge 15 ]; then model=qwen3:8b
+elif [ "$mem_gb" -ge 7 ]; then model=qwen3:4b
+else model=qwen3:1.7b
+fi
+
+systemctl start ollama.service
+for _ in $(seq 1 120); do
+    curl -fsS http://127.0.0.1:11434/api/tags >/dev/null 2>&1 && break
+    sleep 5
+done
+echo "Downloading $model for Ultima Assistant (${mem_gb} GB of memory found)..."
+podman exec ollama ollama pull "$model"
+
+# Tell the assistant which model this PC has.
+mkdir -p /etc/ultima
+printf '{"local_model": "%s"}\n' "$model" > /etc/ultima/assistant.json
+echo "Local AI ready: $model"

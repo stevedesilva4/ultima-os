@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Ultima Assistant
+GenericName=AI assistant
+Comment=Ask your PC to do things in plain words
+Exec=konsole --profile Ultima -e ultima-assistant
+Icon=ultima-assistant
+Categories=Utility;System;
+Keywords=ai;assistant;ask;help;agent;
+Actions=quick;
+
+[Desktop Action quick]
+Name=Quick ask
+Exec=ultima-assistant --quick
