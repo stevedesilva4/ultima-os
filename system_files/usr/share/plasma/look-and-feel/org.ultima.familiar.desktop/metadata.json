@@ -1,0 +1,12 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [{ "Name": "Ultima OS" }],
+        "Description": "Ultima Familiar: one taskbar at the bottom with a start menu, window buttons on the right",
+        "Id": "org.ultima.familiar.desktop",
+        "License": "GPLv2+",
+        "Name": "Ultima Familiar",
+        "Website": "https://github.com/stevedesilva4/ultima-os"
+    },
+    "X-Plasma-APIVersion": "2"
+}

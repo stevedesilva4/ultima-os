@@ -1,0 +1,20 @@
+#!/bin/bash
+# Installs Ultima's default apps from Flathub. Runs once, on first boot with
+# a network connection (see ultima-flatpak-setup.service). Safe to re-run.
+set -euo pipefail
+
+APPS=(
+    com.usebottles.bottles        # Run Windows apps (.exe) with Wine
+    org.mozilla.firefox           # Web browser
+    org.libreoffice.LibreOffice   # Office suite that opens Word/Excel files
+    org.videolan.VLC              # Plays any video or audio file
+    com.github.tchx84.Flatseal    # Manage app permissions
+)
+
+flatpak remote-add --system --if-not-exists flathub \
+    https://dl.flathub.org/repo/flathub.flatpakrepo
+
+flatpak install --system --noninteractive --or-update flathub "${APPS[@]}"
+
+mkdir -p /var/lib/ultima
+touch /var/lib/ultima/flatpak-setup-done

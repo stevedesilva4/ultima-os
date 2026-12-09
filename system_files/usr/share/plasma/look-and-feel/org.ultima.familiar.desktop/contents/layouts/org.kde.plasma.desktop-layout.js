@@ -1,0 +1,35 @@
+// Ultima Familiar: one taskbar at the bottom, laid out like Windows.
+
+var taskbar = new Panel
+taskbar.location = "bottom"
+taskbar.height = 2 * Math.ceil(gridUnit * 2.5 / 2)
+taskbar.floating = false
+
+// Start menu on the left
+taskbar.addWidget("org.kde.plasma.kickoff")
+
+// Pinned and running apps
+var tasks = taskbar.addWidget("org.kde.plasma.icontasks")
+tasks.currentConfigGroup = ["General"]
+tasks.writeConfig("launchers", [
+    "applications:org.kde.dolphin.desktop",
+    "applications:org.mozilla.firefox.desktop",
+    "applications:com.usebottles.bottles.desktop",
+    "applications:org.kde.discover.desktop"
+])
+taskbar.addWidget("org.kde.plasma.marginsseparator")
+
+// Status icons, clock and "show desktop" on the right
+taskbar.addWidget("org.kde.plasma.systemtray")
+var clock = taskbar.addWidget("org.kde.plasma.digitalclock")
+clock.currentConfigGroup = ["Appearance"]
+clock.writeConfig("showDate", "true")
+clock.writeConfig("dateDisplayFormat", "BelowTime")
+taskbar.addWidget("org.kde.plasma.showdesktop")
+
+var desktopsArray = desktopsForActivity(currentActivity())
+for (var j = 0; j < desktopsArray.length; j++) {
+    desktopsArray[j].wallpaperPlugin = "org.kde.image"
+    desktopsArray[j].currentConfigGroup = ["Wallpaper", "org.kde.image", "General"]
+    desktopsArray[j].writeConfig("Image", "file:///usr/share/wallpapers/Ultima/")
+}

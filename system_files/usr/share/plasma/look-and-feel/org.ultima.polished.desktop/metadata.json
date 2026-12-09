@@ -1,0 +1,12 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [{ "Name": "Ultima OS" }],
+        "Description": "Ultima Polished: top bar, centered floating dock, window buttons on the left",
+        "Id": "org.ultima.polished.desktop",
+        "License": "GPLv2+",
+        "Name": "Ultima Polished",
+        "Website": "https://github.com/stevedesilva4/ultima-os"
+    },
+    "X-Plasma-APIVersion": "2"
+}

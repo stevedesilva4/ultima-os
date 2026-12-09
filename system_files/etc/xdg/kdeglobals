@@ -1,0 +1,6 @@
+[KDE]
+LookAndFeelPackage=org.ultima.polished.desktop
+AnimationDurationFactor=0.85
+
+[General]
+AccentColor=58,120,240

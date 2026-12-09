@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ultima OS prototype</title>
+<meta name="claude:search" content="A clickable prototype of the Ultima OS desktop running in the browser. Open apps from the dock, drag windows, search with Ctrl+Space, and switch between a macOS-style layout with a top bar and floating dock and a Windows-style layout with a taskbar and start menu. Looks like a polished desktop operating system with frosted glass panels.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE  a shipped product mock-up: the desktop itself, nothing around it
+   IDEA   the Ultima OS desktop as a person would meet it after install
+   PICTURE the whole screen: wallpaper, frosted bars, real windows, dock
+   COLOUR  wallpaper blue, violet, cyan fields; frosted white or graphite glass; one accent (user-set)
+   TYPE    Inter for the system, JetBrains Mono for the terminal
+   LAYOUT  Polished: top bar + floating dock; Familiar: one bottom taskbar. Phone: windows fill the width */
+:root{color-scheme:light dark}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden}
+body{font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;background:#0e1224}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.desk{--accent:#3a78f0;--ink:#15171e;--ink2:#5b6070;--glass:rgba(255,255,255,.66);--glass2:rgba(250,251,255,.94);--line:rgba(20,24,40,.12);--win:#fbfbfd;--side:#f1f2f6;--hover:rgba(20,24,40,.07);--shadow:0 18px 50px rgba(20,30,70,.28),0 2px 8px rgba(20,30,70,.12);position:fixed;inset:0;color:var(--ink);overflow:hidden;
+background:radial-gradient(90% 110% at 0% 0%,#7ea2ff 0,transparent 62%),radial-gradient(80% 100% at 100% 22%,#bd94ff 0,transparent 60%),radial-gradient(80% 90% at 55% 115%,#78d8ec 0,transparent 62%),radial-gradient(50% 50% at 45% 45%,#f5f6ff 0,transparent 100%),#e6ecfb}
+.desk.dark{--ink:#eef0f7;--ink2:#a3a9bb;--glass:rgba(28,31,46,.62);--glass2:rgba(34,37,54,.94);--line:rgba(255,255,255,.12);--win:#1d2030;--side:#232638;--hover:rgba(255,255,255,.08);--shadow:0 18px 50px rgba(0,0,0,.55),0 2px 8px rgba(0,0,0,.4);
+background:radial-gradient(90% 110% at 0% 0%,#2346be 0,transparent 62%),radial-gradient(80% 100% at 100% 22%,#5e2daf 0,transparent 60%),radial-gradient(80% 90% at 55% 115%,#137391 0,transparent 62%),#0e1226}
+.glass{background:var(--glass);backdrop-filter:blur(26px) saturate(180%);-webkit-backdrop-filter:blur(26px) saturate(180%);border:1px solid var(--line)}
+/* top bar */
+#bar{position:absolute;top:0;left:0;right:0;height:30px;display:flex;align-items:center;gap:4px;padding:0 10px;border-width:0 0 1px;z-index:900;font-size:13px}
+#bar .m{padding:3px 9px;border-radius:6px}
+#bar .m:hover,#bar .m[aria-expanded=true]{background:var(--hover)}
+#appname{font-weight:600}
+#bar .sp{flex:1}
+#bar .tray{display:flex;align-items:center;gap:2px}
+#bar .ic{width:28px;height:24px;display:grid;place-items:center;border-radius:6px}
+#bar .ic:hover{background:var(--hover)}
+#clock{padding:3px 8px;border-radius:6px;white-space:nowrap;font-variant-numeric:tabular-nums}
+/* dock */
+#dock{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;align-items:flex-end;gap:6px;padding:7px 9px;border-radius:22px;z-index:900;box-shadow:0 10px 30px rgba(10,20,60,.22)}
+#dock .app{position:relative;display:grid;place-items:center;transition:transform .16s ease}
+#dock .app:hover{transform:translateY(-6px) scale(1.12)}
+#dock .app::after{content:"";position:absolute;bottom:-5px;width:4px;height:4px;border-radius:2px;background:var(--ink);opacity:0}
+#dock .app.on::after{opacity:.75}
+#dock .sep{width:1px;align-self:stretch;margin:4px 3px;background:var(--line)}
+.tip{position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);padding:3px 9px;border-radius:7px;background:var(--glass2);border:1px solid var(--line);white-space:nowrap;font-size:12px;pointer-events:none;opacity:0;transition:opacity .12s}
+#dock .app:hover .tip{opacity:1}
+/* taskbar (familiar) */
+#taskbar{position:absolute;left:0;right:0;bottom:0;height:48px;display:none;align-items:center;gap:4px;padding:0 8px;border-width:1px 0 0;z-index:900}
+#taskbar .tb-btn{height:40px;min-width:40px;display:grid;place-items:center;border-radius:6px;position:relative}
+#taskbar .tb-btn:hover,#taskbar .tb-btn.open{background:var(--hover)}
+#taskbar .tb-btn.on::after{content:"";position:absolute;bottom:2px;width:16px;height:3px;border-radius:2px;background:var(--accent)}
+#tsearch{height:34px;width:220px;border-radius:17px;border:1px solid var(--line);background:var(--glass2);padding:0 14px;font-size:13px}
+#taskbar .sp{flex:1}
+#tclock{display:grid;justify-items:end;font-size:12px;line-height:1.25;padding:0 8px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.familiar #bar,.familiar #dock{display:none}
+.familiar #taskbar{display:flex}
+/* windows */
+#wins{position:absolute;inset:0}
+.win{position:absolute;display:flex;flex-direction:column;background:var(--win);border-radius:12px;box-shadow:var(--shadow);border:1px solid var(--line);overflow:hidden;animation:pop .22s cubic-bezier(.2,.9,.3,1.2)}
+.familiar .win{border-radius:8px}
+@keyframes pop{from{opacity:0;transform:scale(.94) translateY(10px)}}
+.win.closing{animation:shut .16s ease forwards}
+@keyframes shut{to{opacity:0;transform:scale(.94)}}
+.win.minned{display:none}
+.win.maxed{left:0!important;top:30px!important;width:100%!important;height:calc(100% - 30px - 84px)!important;border-radius:0}
+.familiar .win.maxed{top:0!important;height:calc(100% - 48px)!important}
+.win:not(.front) .tb{opacity:.72}
+.tb{height:40px;flex:none;display:flex;align-items:center;gap:8px;padding:0 12px;user-select:none;-webkit-user-select:none;cursor:default;touch-action:none;border-bottom:1px solid var(--line)}
+.tb .title{flex:1;text-align:center;font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lights{display:flex;gap:8px;width:64px}
+.l{width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.2)}
+.l.c{background:#ff5f57}.l.n{background:#febc2e}.l.x{background:#28c840}
+.wctl{display:none;margin-right:-12px}
+.wctl button{width:44px;height:40px;display:grid;place-items:center}
+.wctl button:hover{background:var(--hover)}
+.wctl button.c:hover{background:#e81123;color:#fff}
+.familiar .lights{display:none}
+.familiar .wctl{display:flex}
+.familiar .tb .title{text-align:left;font-weight:500}
+.tb .spacer{width:64px}
+.familiar .tb .spacer{display:none}
+.body{flex:1;overflow:auto;position:relative}
+/* app content */
+.split{display:grid;grid-template-columns:170px minmax(0,1fr);height:100%}
+.side{background:var(--side);padding:10px 8px;border-right:1px solid var(--line);overflow:auto}
+.side h4{margin:10px 8px 4px;font-size:11px;font-weight:600;color:var(--ink2)}
+.side button{display:flex;width:100%;align-items:center;gap:8px;padding:6px 8px;border-radius:7px;text-align:left}
+.side button:hover{background:var(--hover)}
+.side button.sel{background:color-mix(in srgb,var(--accent) 18%,transparent);font-weight:600}
+.pad{padding:18px 20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;padding:14px}
+.item{display:grid;justify-items:center;gap:6px;padding:10px 4px;border-radius:9px;text-align:center;font-size:12px}
+.item:hover{background:var(--hover)}
+.item span{overflow-wrap:anywhere}
+h2{margin:0 0 6px;font-size:22px;line-height:1.15;letter-spacing:-.01em}
+.muted{color:var(--ink2)}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.card{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--side)}
+.card b{display:block;margin-bottom:2px}
+.card p{margin:0 0 10px;font-size:12.5px;color:var(--ink2)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:0 14px;border-radius:8px;background:var(--accent);color:#fff;font-weight:600;font-size:13px;white-space:nowrap}
+.btn.ghost{background:var(--hover);color:var(--ink)}
+.btn:disabled{opacity:.55;cursor:default}
+.row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.row .grow{flex:1}
+.row small{display:block;color:var(--ink2)}
+.bar{height:4px;border-radius:2px;background:var(--hover);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s}
+.term{background:#11131c;color:#d9def0;font:13px/1.5 "JetBrains Mono",ui-monospace,monospace;padding:12px 14px;height:100%;overflow:auto;cursor:text}
+.term pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
+.term .in{display:flex;gap:8px}
+.term input{flex:1;background:none;border:0;outline:0;color:#fff;font:inherit;padding:0}
+.term .p{color:#7fb0ff}.term .ok{color:#7ee2a8}.term .em{color:#c9a4ff}
+.seg{display:inline-flex;padding:3px;border-radius:9px;background:var(--hover);gap:2px}
+.seg button{padding:5px 12px;border-radius:7px;font-size:13px}
+.seg button.sel{background:var(--win);box-shadow:0 1px 3px rgba(0,0,0,.15);font-weight:600}
+.layouts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:8px 0 18px}
+.lay{border:2px solid var(--line);border-radius:12px;padding:8px;text-align:left}
+.lay.sel{border-color:var(--accent)}
+.mini{height:84px;border-radius:7px;position:relative;overflow:hidden;background:linear-gradient(135deg,#7ea2ff,#bd94ff 60%,#78d8ec);margin-bottom:8px}
+.mini i{position:absolute;background:rgba(255,255,255,.8);border-radius:3px}
+.sw{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 18px}
+.sw button{width:28px;height:28px;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(255,255,255,.6)}
+.sw button.sel{outline:2px solid var(--ink);outline-offset:2px}
+label.set{display:block;font-weight:600;margin-top:6px}
+input[type=range]{width:min(320px,100%);accent-color:var(--accent)}
+.url{flex:1;height:30px;border-radius:15px;background:var(--hover);display:flex;align-items:center;padding:0 14px;font-size:13px;color:var(--ink2);white-space:nowrap;overflow:hidden}
+.start-page{display:grid;place-items:center;align-content:center;gap:18px;min-height:100%;padding:30px 16px;background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 14%,var(--win)),var(--win))}
+.start-page input{width:min(440px,100%);height:44px;border-radius:22px;border:1px solid var(--line);background:var(--win);padding:0 20px;font-size:16px}
+.tiles{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+.tiles div{display:grid;justify-items:center;gap:6px;font-size:12px}
+.tiles b{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;font-size:18px;color:#fff}
+textarea.np{width:100%;height:100%;border:0;resize:none;padding:10px 12px;font:13px/1.5 Consolas,"JetBrains Mono",monospace;background:#fff;color:#111;outline:0}
+/* menus and overlays */
+.pop{position:absolute;z-index:950;border-radius:14px;backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%);border:1px solid var(--line);box-shadow:var(--shadow);padding:10px;display:none}
+.pop.open{display:block;animation:pop .18s ease}
+#spot{left:50%;top:18%;width:min(620px,calc(100% - 24px));transform:translateX(-50%);padding:0;overflow:hidden;background:var(--glass2)}
+#spot input{width:100%;height:56px;border:0;background:none;padding:0 20px 0 52px;font-size:20px;outline:0}
+#spot .ico{position:absolute;left:18px;top:18px;color:var(--ink2)}
+#spot ul{list-style:none;margin:0;padding:6px;border-top:1px solid var(--line);max-height:320px;overflow:auto}
+#spot li{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:9px;cursor:pointer}
+#spot li.sel{background:var(--accent);color:#fff}
+#spot li small{margin-left:auto;opacity:.7;font-size:12px}
+#start{left:8px;bottom:56px;width:min(520px,calc(100% - 16px));padding:16px;background:var(--glass2)}
+#start .grid{padding:8px 0}
+#start .foot{display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding-top:10px;margin-top:6px}
+#cc{right:8px;top:38px;width:300px;background:var(--glass2);display:none}
+#cc.open{display:grid;gap:10px}
+.tgl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tgl button{display:flex;align-items:center;gap:8px;padding:10px;border-radius:12px;background:var(--hover);text-align:left;font-size:13px}
+.tgl button.on{background:var(--accent);color:#fff}
+.slab{border-radius:12px;background:var(--hover);padding:8px 12px;font-size:12px}
+.slab input{width:100%}
+#appmenu{left:10px;top:34px;width:220px;background:var(--glass2);padding:6px}
+#appmenu button{display:block;width:100%;text-align:left;padding:6px 10px;border-radius:7px}
+#appmenu button:hover{background:var(--accent);color:#fff}
+#appmenu hr{border:0;border-top:1px solid var(--line);margin:4px 6px}
+#toast{position:absolute;left:50%;top:44px;transform:translateX(-50%);padding:9px 16px;border-radius:12px;z-index:990;font-size:13px;box-shadow:var(--shadow);background:var(--glass2);opacity:0;pointer-events:none;transition:opacity .2s;max-width:calc(100% - 24px)}
+#toast.show{opacity:1}
+.familiar #toast{top:auto;bottom:60px}
+.note{position:absolute;right:12px;bottom:92px;font-size:12px;color:var(--ink2);z-index:1}
+.familiar .note{bottom:56px}
+@media(max-width:700px){.split{grid-template-columns:120px minmax(0,1fr)}.cards{grid-template-columns:1fr}#tsearch{display:none}#appname~.m{display:none}}
+@media(max-width:520px){.split{grid-template-columns:minmax(0,1fr)}.side{display:none}.layouts{grid-template-columns:1fr 1fr}#dock{gap:3px;padding:6px}.note{display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="desk" class="desk">
+  <header id="bar" class="glass">
+    <button class="m" id="logo" aria-label="Ultima menu" aria-expanded="false"></button>
+    <span class="m" id="appname">Files</span>
+    <span class="m">File</span><span class="m">Edit</span><span class="m">View</span><span class="m">Window</span><span class="m">Help</span>
+    <span class="sp"></span>
+    <span class="tray">
+      <button class="ic" id="b-search" aria-label="Search (Ctrl+Space)"></button>
+      <span class="ic" id="b-wifi" aria-label="Wi-Fi"></span>
+      <span class="ic" id="b-bat" aria-label="Battery"></span>
+      <button class="ic" id="b-cc" aria-label="Control center"></button>
+    </span>
+    <span id="clock"></span>
+  </header>
+  <main id="wins"></main>
+  <p class="note">Prototype of Ultima OS. Ctrl+Space searches.</p>
+  <nav id="dock" class="glass" aria-label="Dock"></nav>
+  <footer id="taskbar" class="glass">
+    <button class="tb-btn" id="startbtn" aria-label="Start"></button>
+    <input id="tsearch" placeholder="Search apps, files and settings">
+    <span id="ttasks" style="display:flex;gap:2px"></span>
+    <span class="sp"></span>
+    <span class="tb-btn" id="t-wifi"></span>
+    <span id="tclock"></span>
+  </footer>
+  <div id="appmenu" class="pop glass" role="menu">
+    <button data-act="about">About this computer</button>
+    <button data-act="settings">System settings…</button>
+    <button data-act="store">App Store…</button>
+    <hr>
+    <button id="m-layout" data-act="familiar">Switch to Familiar layout</button>
+    <hr>
+    <button data-act="lock">Lock screen</button>
+  </div>
+  <div id="spot" class="pop" role="dialog" aria-label="Search">
+    <span class="ico"></span>
+    <input id="spotq" placeholder="Search apps, files and actions" autocomplete="off">
+    <ul id="spotr"></ul>
+  </div>
+  <div id="start" class="pop" role="dialog" aria-label="Start menu">
+    <b>Pinned</b>
+    <div class="grid" id="pinned"></div>
+    <div class="foot"><span><b>ultima</b> <span class="muted">· local account</span></span><button class="btn ghost" data-act="polished">Polished layout</button></div>
+  </div>
+  <div id="cc" class="pop" role="dialog" aria-label="Control center">
+    <div class="tgl">
+      <button class="on" data-t="wifi">Wi-Fi<br></button>
+      <button class="on" data-t="bt">Bluetooth</button>
+      <button data-t="dnd">Do not disturb</button>
+      <button data-t="dark">Dark mode</button>
+    </div>
+    <div class="slab">Display<input type="range" id="bright" min="20" max="100" value="80" aria-label="Display brightness"></div>
+    <div class="slab">Sound<input type="range" id="vol" min="0" max="100" value="55" aria-label="Volume"></div>
+    <div class="slab">Layout<div class="seg" id="ccseg" style="display:flex;margin-top:6px"><button data-m="polished" style="flex:1">Polished</button><button data-m="familiar" style="flex:1">Familiar</button></div></div>
+  </div>
+  <div id="toast" role="status"></div>
+</div>
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const desk=$('#desk'), wins=$('#wins');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---------- settings (remembered in this browser only) ----------
+const KEY='ultima-proto-v1';
+let S={mode:'polished',theme:'auto',accent:'#3a78f0',dock:46,anim:true};
+try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const ACCENTS=['#3a78f0','#8b5cf6','#e5484d','#f76b15','#12a594','#d6409f'];
+
+// ---------- icons ----------
+const G={
+ files:['#4f8dfb','#2f6ae6','<path d="M9 14h9l3 3h11v13H9z" fill="#fff" opacity=".95"/><path d="M9 19h23v11H9z" fill="#dbe8ff"/>'],
+ browser:['#ff9a3c','#f2572c','<circle cx="20" cy="20" r="10" fill="none" stroke="#fff" stroke-width="2.4"/><path d="M10 20h20M20 10c-4 5-4 15 0 20M20 10c4 5 4 15 0 20" fill="none" stroke="#fff" stroke-width="2"/>'],
+ terminal:['#2b2f3d','#13151d','<path d="M11 14l6 6-6 6" fill="none" stroke="#7ee2a8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 27h9" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>'],
+ store:['#a06bff','#6c3ce0','<path d="M12 16h16l-1.5 13h-13z" fill="#fff"/><path d="M16 17v-2a4 4 0 0 1 8 0v2" fill="none" stroke="#fff" stroke-width="2"/>'],
+ settings:['#8e95a8','#5e6476','<circle cx="20" cy="20" r="8" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="3.2 2.1"/><circle cx="20" cy="20" r="3.4" fill="#fff"/>'],
+ windows:['#22c1a6','#0f8f8a','<path d="M11 12h8v8h-8zM21 12h8v8h-8zM11 22h8v8h-8zM21 22h8v8h-8z" fill="#fff"/>'],
+ welcome:['#3a78f0','#8b5cf6','<path d="M13 11v10a7 7 0 0 0 14 0V11" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>'],
+ trash:['#dfe3ec','#b9c0cf','<path d="M13 14h14l-1.4 15h-11.2z" fill="#fff" stroke="#8a91a3" stroke-width="1.4"/><path d="M11 13h18M17 11h6" stroke="#8a91a3" stroke-width="1.6" stroke-linecap="round"/>'],
+ folder:['#6ea1ff','#4f8dfb','<path d="M8 13h9l3 3h12v14H8z" fill="#fff" opacity=".35"/>'],
+ doc:['#ffffff','#e9edf5','<path d="M13 14h14M13 19h14M13 24h9" stroke="#9aa3b8" stroke-width="2" stroke-linecap="round"/>'],
+ exe:['#e9f7f4','#c9ece5','<path d="M12 13h7v7h-7zM21 13h7v7h-7zM12 22h7v7h-7zM21 22h7v7h-7z" fill="#12a594"/>'],
+ img:['#ffe1c2','#ffc08a','<circle cx="15" cy="15" r="3" fill="#f2572c"/><path d="M9 29l8-9 5 5 4-4 6 8z" fill="#f76b15"/>']
+};
+let gid=0;
+const icon=(k,s=40)=>{const [a,b,p]=G[k]||G.doc;const id='g'+(gid++);return `<svg width="${s}" height="${s}" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect x="1" y="1" width="38" height="38" rx="10" fill="url(#${id})"/>${p}</svg>`};
+const glyph={
+ search:'<svg width="15" height="15" viewBox="0 0 16 16"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M11 11l3.5 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+ wifi:'<svg width="16" height="14" viewBox="0 0 16 14"><path d="M1 5a10 10 0 0 1 14 0M3.5 7.7a6.5 6.5 0 0 1 9 0M6 10.3a3 3 0 0 1 4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="12.4" r="1.2" fill="currentColor"/></svg>',
+ bat:'<svg width="24" height="12" viewBox="0 0 24 12"><rect x=".7" y=".7" width="20" height="10.6" rx="3" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".6"/><rect x="2.5" y="2.5" width="13" height="7" rx="1.6" fill="currentColor"/><path d="M22.4 4v4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity=".6"/></svg>',
+ cc:'<svg width="16" height="14" viewBox="0 0 16 14"><rect x="1" y="1" width="14" height="5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="12.5" cy="3.5" r="1.4" fill="currentColor"/><rect x="1" y="8" width="14" height="5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="3.5" cy="10.5" r="1.4" fill="currentColor"/></svg>',
+ logo:'<svg width="16" height="16" viewBox="0 0 16 16"><path d="M3.5 2v6.5a4.5 4.5 0 0 0 9 0V2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
+ min:'<svg width="10" height="10"><path d="M0 5h10" stroke="currentColor"/></svg>',
+ max:'<svg width="10" height="10"><rect x=".5" y=".5" width="9" height="9" fill="none" stroke="currentColor"/></svg>',
+ close:'<svg width="10" height="10"><path d="M0 0l10 10M10 0L0 10" stroke="currentColor"/></svg>'
+};
+$('#logo').innerHTML=glyph.logo;$('#b-search').innerHTML=glyph.search;$('#b-wifi').innerHTML=glyph.wifi;$('#b-bat').innerHTML=glyph.bat;$('#b-cc').innerHTML=glyph.cc;
+$('#startbtn').innerHTML=icon('welcome',26);$('#t-wifi').innerHTML=glyph.wifi;$('#spot .ico').innerHTML=glyph.search;
+
+// ---------- sample data ----------
+const FS={
+ Home:[['folder','Documents'],['folder','Downloads'],['folder','Pictures'],['folder','Music'],['doc','notes.txt']],
+ Documents:[['doc','Ultima vision.md'],['doc','Budget 2027.xlsx'],['doc','CV.docx'],['doc','Milestones.md']],
+ Downloads:[['exe','npp.8.7.Installer.exe'],['exe','7z2409-x64.exe'],['img','wallpaper-draft.png'],['doc','manual.pdf']],
+ Pictures:[['img','dock-sketch.png'],['img','top-bar.png'],['img','beach.jpg']],
+ 'Windows (C:)':[['folder','Program Files'],['folder','users'],['folder','windows']]
+};
+const STORE=[
+ ['Firefox','Web browser','browser',true],['LibreOffice','Opens Word, Excel and PowerPoint files','doc',true],
+ ['Bottles','Run Windows apps','windows',true],['VLC','Plays almost any video or audio','img',false],
+ ['GIMP','Image editor','img',false],['Steam','Games, with Proton for Windows titles','exe',false],
+ ['Visual Studio Code','Code editor','terminal',false],['Krita','Digital painting','img',false]
+];
+const WAPPS=[['IrfanView','Image viewer','Ready'],['7-Zip','Archive manager','Ready'],['Notepad++','Text and code editor','Not installed']];
+
+// ---------- apps ----------
+const APPS={
+ welcome:{name:'Welcome',w:600,h:430,dock:false,render:()=>`<div class="pad">
+  <h2>Welcome to Ultima OS</h2><p class="muted">Polished like macOS, familiar like Windows, open like Linux. Everything here is clickable.</p>
+  <div class="cards">
+   <div class="card"><b>Polished</b><p>Top bar, floating dock, smooth windows and one search for everything.</p><button class="btn" data-act="polished">Use Polished</button></div>
+   <div class="card"><b>Familiar</b><p>A taskbar with a start menu, and Windows apps that open with a double click.</p><button class="btn" data-act="familiar">Use Familiar</button></div>
+   <div class="card"><b>Open</b><p>Change the layout, colours and dock, or script it all from the terminal.</p><button class="btn" data-open="terminal">Open Terminal</button></div>
+  </div>
+  <p class="muted">Try Ctrl+Space to search, drag a window by its title bar, or open Downloads in Files and double-click an .exe.</p></div>`},
+ files:{name:'Files',w:640,h:400,render:w=>{const cur=w.dataset.dir||'Home';return `<div class="split"><div class="side"><h4>Places</h4>${Object.keys(FS).map(k=>`<button data-dir="${esc(k)}" class="${k===cur?'sel':''}">${esc(k)}</button>`).join('')}</div><div><div class="grid">${FS[cur].map(([t,n])=>`<button class="item" data-file="${esc(n)}" data-kind="${t}">${icon(t,44)}<span>${esc(n)}</span></button>`).join('')}</div></div></div>`}},
+ browser:{name:'Browser',w:680,h:440,render:()=>`<div style="display:flex;flex-direction:column;height:100%"><div style="display:flex;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line)"><span class="url">ultima://start</span></div><div class="start-page" style="flex:1"><h2>Search the web</h2><input aria-label="Search the web" placeholder="Type a search or address"><div class="tiles"><div><b style="background:#e5484d">Y</b>Videos</div><div><b style="background:#3a78f0">M</b>Mail</div><div><b style="background:#12a594">D</b>Docs</div><div><b style="background:#8b5cf6">N</b>News</div></div></div></div>`},
+ terminal:{name:'Terminal',w:620,h:380,render:()=>`<div class="term"><pre class="out"></pre><div class="in"><span class="p">ultima@ultima:~$</span><input aria-label="Terminal input" spellcheck="false" autocomplete="off"></div></div>`,init:initTerm},
+ store:{name:'App Store',w:600,h:440,render:()=>`<div class="pad"><h2>App Store</h2><p class="muted">Apps from Flathub, sandboxed and updated for you.</p>${STORE.map(([n,d,ic,inst],i)=>`<div class="row">${icon(ic,40)}<div class="grow"><b>${esc(n)}</b><small>${esc(d)}</small><div class="bar" hidden><i></i></div></div><button class="btn${inst?' ghost':''}" data-inst="${i}" ${inst?'disabled':''}>${inst?'Installed':'Install'}</button></div>`).join('')}</div>`},
+ settings:{name:'Settings',w:640,h:470,render:w=>{const sec=w.dataset.sec||'Appearance';return `<div class="split"><div class="side"><h4>System</h4>${['Appearance','Shortcuts','About'].map(k=>`<button data-sec="${k}" class="${k===sec?'sel':''}">${k}</button>`).join('')}</div><div class="pad">${SETTINGS[sec]()}</div></div>`}},
+ windows:{name:'Windows Apps',w:560,h:380,render:()=>`<div class="pad"><h2>Windows apps</h2><p class="muted">Each app runs in its own Wine bottle. Double-click any .exe in Files to install it here.</p>${WAPPS.map(([n,d,st],i)=>`<div class="row">${icon('exe',40)}<div class="grow"><b>${esc(n)}</b><small>${esc(d)} · ${esc(st)}</small><div class="bar" hidden><i></i></div></div><button class="btn${st==='Ready'?'':' ghost'}" data-wrun="${i}">${st==='Ready'?'Run':'Install'}</button></div>`).join('')}</div>`},
+ notepad:{name:'Notepad++ (Windows app)',w:520,h:340,dock:false,icon:'exe',render:()=>`<textarea class="np" aria-label="Notepad++ text">// Running on Ultima OS through Wine.
+// This Windows app opened like any other window.
+
+int main() {
+    return 0;
+}</textarea>`}
+};
+const SETTINGS={
+ Appearance:()=>`<h2>Appearance</h2>
+  <label class="set">Layout</label>
+  <div class="layouts">
+   <button class="lay${S.mode==='polished'?' sel':''}" data-act="polished"><div class="mini"><i style="left:0;right:0;top:0;height:8px;border-radius:0"></i><i style="left:30%;right:30%;bottom:6px;height:12px;border-radius:5px"></i></div><b>Polished</b><br><span class="muted">Top bar and dock</span></button>
+   <button class="lay${S.mode==='familiar'?' sel':''}" data-act="familiar"><div class="mini"><i style="left:0;right:0;bottom:0;height:12px;border-radius:0"></i><i style="left:4px;bottom:2px;width:8px;height:8px;background:#3a78f0"></i></div><b>Familiar</b><br><span class="muted">Taskbar and start menu</span></button>
+  </div>
+  <label class="set">Theme</label>
+  <div class="seg" style="margin:8px 0 18px">${['auto','light','dark'].map(t=>`<button data-theme="${t}" class="${S.theme===t?'sel':''}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div>
+  <label class="set">Accent colour</label>
+  <div class="sw">${ACCENTS.map(c=>`<button data-accent="${c}" style="background:${c}" class="${S.accent===c?'sel':''}" aria-label="Accent ${c}"></button>`).join('')}</div>
+  <label class="set" for="docksz">Dock size</label>
+  <input type="range" id="docksz" min="34" max="64" value="${S.dock}">`,
+ Shortcuts:()=>`<h2>Shortcuts</h2>${[['Search everything','Ctrl+Space'],['Switch apps','Alt+Tab'],['Close window','Ctrl+Q'],['Show desktop','Ctrl+D'],['Change layout','ultima-layout in Terminal']].map(([a,b])=>`<div class="row"><span class="grow">${a}</span><b>${b}</b></div>`).join('')}`,
+ About:()=>`<h2>Ultima OS</h2><p class="muted">Version 0.1, prototype</p>${[['Base','Fedora Atomic (Kinoite)'],['Desktop','KDE Plasma 6 with the Ultima layouts'],['Windows apps','Wine and Proton through Bottles'],['Apps','Flatpak and Flathub']].map(([a,b])=>`<div class="row"><span class="grow muted">${a}</span><b>${b}</b></div>`).join('')}`
+};
+
+// ---------- window manager ----------
+let z=10, cascade=0;
+const open={};
+function front(w){$$('.win').forEach(x=>x.classList.remove('front'));w.classList.add('front');w.style.zIndex=++z;$('#appname').textContent=APPS[w.dataset.app].name.split(' (')[0];syncDock()}
+function openApp(id,opts={}){
+ if(open[id]){const w=open[id];w.classList.remove('minned');front(w);return w}
+ const a=APPS[id], W=innerWidth, H=innerHeight, mob=W<600;
+ const w=document.createElement('section');w.className='win';w.dataset.app=id;w.setAttribute('aria-label',a.name);
+ const ww=Math.min(a.w,W-16), hh=Math.min(a.h,H-(mob?140:150));
+ const x=mob?8:Math.max(8,Math.min(W-ww-8,(W-ww)/2-120+cascade*36)), y=mob?40+cascade*10:Math.max(40,(H-hh)/2-60+cascade*28);
+ cascade=(cascade+1)%6;
+ Object.assign(w.style,{left:x+'px',top:y+'px',width:ww+'px',height:hh+'px'});
+ w.innerHTML=`<div class="tb"><div class="lights"><button class="l c" data-w="close" aria-label="Close"></button><button class="l n" data-w="min" aria-label="Minimize"></button><button class="l x" data-w="max" aria-label="Maximize"></button></div><span class="title">${esc(a.name)}</span><span class="spacer"></span><div class="wctl"><button data-w="min" aria-label="Minimize">${glyph.min}</button><button data-w="max" aria-label="Maximize">${glyph.max}</button><button class="c" data-w="close" aria-label="Close">${glyph.close}</button></div></div><div class="body"></div>`;
+ Object.assign(w.dataset,opts);
+ wins.appendChild(w);open[id]=w;paint(w);front(w);
+ if(a.init)a.init(w);
+ return w}
+function paint(w){w.querySelector('.body').innerHTML=APPS[w.dataset.app].render(w)}
+function closeWin(w){const id=w.dataset.app;delete open[id];w.classList.add('closing');setTimeout(()=>{w.remove();const t=$$('.win:not(.minned)').pop();if(t)front(t);else syncDock()},150)}
+wins.addEventListener('pointerdown',e=>{
+ const w=e.target.closest('.win');if(!w)return;front(w);
+ const tb=e.target.closest('.tb');if(!tb||e.target.closest('button')||w.classList.contains('maxed'))return;
+ const sx=e.clientX-w.offsetLeft, sy=e.clientY-w.offsetTop;tb.setPointerCapture(e.pointerId);
+ const mv=ev=>{w.style.left=Math.min(innerWidth-60,Math.max(-w.offsetWidth+80,ev.clientX-sx))+'px';w.style.top=Math.min(innerHeight-60,Math.max(S.mode==='polished'?30:0,ev.clientY-sy))+'px'};
+ const up=()=>{tb.removeEventListener('pointermove',mv);tb.removeEventListener('pointerup',up)};
+ tb.addEventListener('pointermove',mv);tb.addEventListener('pointerup',up)});
+wins.addEventListener('dblclick',e=>{const tb=e.target.closest('.tb');if(tb&&!e.target.closest('button'))tb.parentElement.classList.toggle('maxed')});
+
+// ---------- dock, taskbar, start ----------
+const DOCK=['files','browser','terminal','store','windows','settings'];
+function syncDock(){
+ const f=$('.win.front:not(.minned)');
+ $('#dock').innerHTML=DOCK.map(id=>`<button class="app${open[id]?' on':''}" data-open="${id}" aria-label="${APPS[id].name}">${icon(id,S.dock)}<span class="tip">${APPS[id].name}</span></button>`).join('')+`<span class="sep"></span><button class="app" data-act="trash" aria-label="Trash">${icon('trash',S.dock)}<span class="tip">Trash</span></button>`;
+ const ids=[...new Set([...DOCK,...Object.keys(open)])];
+ $('#ttasks').innerHTML=ids.map(id=>`<button class="tb-btn${open[id]?' on':''}${f&&f.dataset.app===id?' open':''}" data-task="${id}" aria-label="${APPS[id].name}" title="${APPS[id].name}">${icon(APPS[id].icon||id,26)}</button>`).join('');
+}
+$('#pinned').innerHTML=['files','browser','terminal','store','windows','settings','welcome'].map(id=>`<button class="item" data-open="${id}">${icon(id,40)}<span>${APPS[id].name}</span></button>`).join('');
+
+// ---------- search ----------
+let hits=[],hi=0;
+function results(q){
+ q=q.trim().toLowerCase();
+ const all=[...Object.keys(APPS).filter(k=>APPS[k].dock!==false||k==='welcome').map(k=>({t:APPS[k].name,k:'Application',ic:k,go:()=>openApp(k)})),
+  {t:'Switch to Familiar layout',k:'Action',ic:'settings',go:()=>setMode('familiar')},{t:'Switch to Polished layout',k:'Action',ic:'settings',go:()=>setMode('polished')},
+  {t:'Dark mode',k:'Action',ic:'settings',go:()=>setTheme('dark')},{t:'Light mode',k:'Action',ic:'settings',go:()=>setTheme('light')},
+  ...Object.entries(FS).flatMap(([d,l])=>l.filter(f=>f[0]!=='folder').map(([t,n])=>({t:n,k:d,ic:t,go:()=>openFile(n,t)})))];
+ return q?all.filter(r=>r.t.toLowerCase().includes(q)).slice(0,8):all.slice(0,7)}
+function drawSpot(){$('#spotr').innerHTML=hits.length?hits.map((r,i)=>`<li data-i="${i}" class="${i===hi?'sel':''}">${icon(r.ic,26)}<span>${esc(r.t)}</span><small>${esc(r.k)}</small></li>`).join(''):'<li>No results</li>'}
+function toggleSpot(force){const p=$('#spot');const on=force??!p.classList.contains('open');closePops();if(on){p.classList.add('open');$('#spotq').value='';hits=results('');hi=0;drawSpot();$('#spotq').focus()}}
+$('#spotq').addEventListener('input',e=>{hits=results(e.target.value);hi=0;drawSpot()});
+$('#spotq').addEventListener('keydown',e=>{if(e.key==='ArrowDown'){hi=Math.min(hits.length-1,hi+1);drawSpot();e.preventDefault()}if(e.key==='ArrowUp'){hi=Math.max(0,hi-1);drawSpot();e.preventDefault()}if(e.key==='Enter'&&hits[hi]){const r=hits[hi];closePops();r.go()}});
+$('#spotr').addEventListener('click',e=>{const li=e.target.closest('li[data-i]');if(li){const r=hits[+li.dataset.i];closePops();r.go()}});
+$('#tsearch').addEventListener('input',e=>{toggleSpot(true);$('#spotq').value=e.target.value;hits=results(e.target.value);drawSpot();e.target.value=''});
+
+// ---------- terminal ----------
+function initTerm(w){
+ const out=w.querySelector('.out'),inp=w.querySelector('input'),hist=[];let hp=0;
+ const say=h=>{out.innerHTML+=h+'\n';w.querySelector('.term').scrollTop=1e9};
+ say('<span class="em">Ultima OS</span> terminal. Type <span class="ok">help</span> to see what you can do.');
+ w.querySelector('.term').addEventListener('click',()=>inp.focus());
+ inp.addEventListener('keydown',e=>{
+  if(e.key==='ArrowUp'&&hist.length){hp=Math.max(0,hp-1);inp.value=hist[hp];e.preventDefault();return}
+  if(e.key==='ArrowDown'){hp=Math.min(hist.length,hp+1);inp.value=hist[hp]||'';return}
+  if(e.key!=='Enter')return;
+  const c=inp.value.trim();inp.value='';say(`<span class="p">ultima@ultima:~$</span> ${esc(c)}`);if(!c)return;hist.push(c);hp=hist.length;
+  const [cmd,...a]=c.split(/\s+/);
+  const C={
+   help:()=>'Commands: <span class="ok">fastfetch</span>, <span class="ok">ls</span>, <span class="ok">ultima-layout polished|familiar</span>, <span class="ok">flatpak install NAME</span>, <span class="ok">open APP</span>, <span class="ok">date</span>, <span class="ok">clear</span>',
+   fastfetch:()=>`<span class="em">   ▄▄    ▄▄  </span>  <b>ultima</b>@<b>ultima</b>\n<span class="em">   ██    ██  </span>  OS: Ultima OS 0.1 (Fedora 44 base)\n<span class="em">   ██    ██  </span>  Desktop: KDE Plasma 6, ${S.mode} layout\n<span class="em">   ██▄  ▄██  </span>  Theme: ${S.theme}, accent ${S.accent}\n<span class="em">    ▀████▀   </span>  Apps: Flatpak, Wine via Bottles`,
+   ls:()=>FS.Home.map(f=>f[0]==='folder'?`<span class="p">${esc(f[1])}/</span>`:esc(f[1])).join('  '),
+   date:()=>new Date().toString(),
+   whoami:()=>'ultima',
+   'ultima-layout':()=>{if(a[0]==='polished'||a[0]==='familiar'){setMode(a[0]);return `<span class="ok">Switched to the ${a[0]} layout.</span>`}return 'Usage: ultima-layout polished|familiar'},
+   flatpak:()=>a[0]==='install'&&a[1]?`Installing ${esc(a[1])} from flathub…\n<span class="ok">Installation complete.</span>`:'Usage: flatpak install NAME',
+   open:()=>{const k=Object.keys(APPS).find(k=>k===a[0]||APPS[k].name.toLowerCase()===(a.join(' ')||'').toLowerCase());if(k){openApp(k);return ''}return 'No such app. Try: open files'},
+   clear:()=>{out.innerHTML='';return null},
+   echo:()=>esc(a.join(' '))
+  };
+  const r=C[cmd]?C[cmd]():`${esc(cmd)}: command not found`;if(r)say(r)});
+ setTimeout(()=>inp.focus(),50)}
+
+// ---------- actions ----------
+function toast(t){const el=$('#toast');el.textContent=t;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),2600)}
+function closePops(){$$('.pop').forEach(p=>p.classList.remove('open'));$('#logo').setAttribute('aria-expanded','false');$('#startbtn').classList.remove('open')}
+function setMode(m){S.mode=m;save();apply();closePops();toast(m==='familiar'?'Familiar layout: taskbar and start menu.':'Polished layout: top bar and dock.')}
+function setTheme(t){S.theme=t;save();apply()}
+function apply(){
+ desk.classList.toggle('familiar',S.mode==='familiar');
+ const dark=S.theme==='dark'||(S.theme==='auto'&&(document.documentElement.dataset.theme==='dark'||(!document.documentElement.dataset.theme&&matchMedia('(prefers-color-scheme: dark)').matches)));
+ desk.classList.toggle('dark',dark);
+ desk.style.setProperty('--accent',S.accent);
+ $$('#ccseg button').forEach(b=>b.classList.toggle('sel',b.dataset.m===S.mode));
+ $('#cc [data-t=dark]').classList.toggle('on',dark);
+ const ml=$('#m-layout');ml.textContent=S.mode==='familiar'?'Switch to Polished layout':'Switch to Familiar layout';ml.dataset.act=S.mode==='familiar'?'polished':'familiar';
+ if(open.settings)paint(open.settings);
+ syncDock();tick()}
+function openFile(n,t){
+ if(t==='exe'){const w=openApp('windows');setTimeout(()=>installExe(n),250);return}
+ if(t==='img')return toast(`${n} opened in Image Viewer.`);
+ toast(`${n} opened in ${/\.(xlsx|docx)$/.test(n)?'LibreOffice':'Text Editor'}.`)}
+function progress(row,done){const bar=row.querySelector('.bar'),i=bar.firstElementChild;bar.hidden=false;let p=0;const t=setInterval(()=>{p+=8+Math.random()*14;i.style.width=Math.min(p,100)+'%';if(p>=100){clearInterval(t);setTimeout(()=>{bar.hidden=true;done()},200)}},160)}
+function installExe(n){
+ const name=n.startsWith('npp')?'Notepad++':n.startsWith('7z')?'7-Zip':n;
+ let i=WAPPS.findIndex(w=>w[0]===name);if(i<0){WAPPS.push([name,'Installed from Downloads','Not installed']);i=WAPPS.length-1}
+ if(WAPPS[i][2]==='Ready'){toast(`${name} is already installed. Opening it.`);if(name==='Notepad++')openApp('notepad');return}
+ paint(open.windows);const btn=open.windows.querySelector(`[data-wrun="${i}"]`);btn.disabled=true;btn.textContent='Installing';toast(`Installing ${name} in a new Wine bottle…`);
+ progress(btn.closest('.row'),()=>{WAPPS[i][2]='Ready';paint(open.windows);toast(`${name} is ready. It is also in your start menu.`)})}
+desk.addEventListener('click',e=>{
+ const t=e.target;
+ if(e.detail===2&&t.closest('[data-file]')){openItem(e);return}
+ const o=t.closest('[data-open]');if(o){closePops();openApp(o.dataset.open);return}
+ const k=t.closest('[data-task]');if(k){const id=k.dataset.task,w=open[id];if(w&&w.classList.contains('front')&&!w.classList.contains('minned'))w.classList.add('minned');else openApp(id);syncDock();return}
+ const wb=t.closest('[data-w]');if(wb){const w=wb.closest('.win');({close:()=>closeWin(w),min:()=>{w.classList.add('minned');w.classList.remove('front');syncDock()},max:()=>w.classList.toggle('maxed')})[wb.dataset.w]();return}
+ const act=t.closest('[data-act]');if(act){const a=act.dataset.act;closePops();
+  ({polished:()=>setMode('polished'),familiar:()=>setMode('familiar'),about:()=>{const w=openApp('settings');w.dataset.sec='About';paint(w)},settings:()=>openApp('settings'),store:()=>openApp('store'),lock:()=>toast('Lock screen is not part of this prototype yet.'),trash:()=>toast('Trash is empty.')})[a]?.();return}
+ const d=t.closest('[data-dir]');if(d){const w=d.closest('.win');w.dataset.dir=d.dataset.dir;paint(w);return}
+ const s=t.closest('[data-sec]');if(s){const w=s.closest('.win');w.dataset.sec=s.dataset.sec;paint(w);return}
+ const th=t.closest('[data-theme]');if(th){setTheme(th.dataset.theme);return}
+ const ac=t.closest('[data-accent]');if(ac){S.accent=ac.dataset.accent;save();apply();return}
+ const ins=t.closest('[data-inst]');if(ins){const i=+ins.dataset.inst;ins.disabled=true;ins.textContent='Installing';progress(ins.closest('.row'),()=>{STORE[i][3]=true;ins.textContent='Installed';ins.classList.add('ghost');toast(`${STORE[i][0]} installed from Flathub.`)});return}
+ const wr=t.closest('[data-wrun]');if(wr){const i=+wr.dataset.wrun;if(WAPPS[i][2]==='Ready'){if(WAPPS[i][0]==='Notepad++')openApp('notepad');else toast(`${WAPPS[i][0]} opened through Wine.`)}else{wr.disabled=true;wr.textContent='Installing';progress(wr.closest('.row'),()=>{WAPPS[i][2]='Ready';paint(open.windows);toast(`${WAPPS[i][0]} is ready.`)})}return}
+ const tg=t.closest('[data-t]');if(tg){if(tg.dataset.t==='dark'){setTheme(desk.classList.contains('dark')?'light':'dark')}else tg.classList.toggle('on');return}
+ const cm=t.closest('#ccseg [data-m]');if(cm){setMode(cm.dataset.m);return}
+ if(!t.closest('.pop')&&!t.closest('#logo,#b-cc,#b-search,#startbtn,#tsearch'))closePops()});
+function openItem(e){const f=e.target.closest('[data-file]');if(f){const k=f.dataset.kind;if(k==='folder'){const w=f.closest('.win');if(FS[f.dataset.file]){w.dataset.dir=f.dataset.file;paint(w)}}else openFile(f.dataset.file,k)}}
+desk.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.closest('[data-file]'))openItem(e)});
+desk.addEventListener('input',e=>{if(e.target.id==='docksz'){S.dock=+e.target.value;save();syncDock()}});
+$('#logo').addEventListener('click',()=>{const m=$('#appmenu'),on=!m.classList.contains('open');closePops();if(on){m.classList.add('open');$('#logo').setAttribute('aria-expanded','true')}});
+$('#b-cc').addEventListener('click',()=>{const m=$('#cc'),on=!m.classList.contains('open');closePops();if(on)m.classList.add('open')});
+$('#b-search').addEventListener('click',()=>toggleSpot());
+$('#startbtn').addEventListener('click',()=>{const m=$('#start'),on=!m.classList.contains('open');closePops();if(on){m.classList.add('open');$('#startbtn').classList.add('open')}});
+addEventListener('keydown',e=>{
+ if(e.ctrlKey&&e.code==='Space'){e.preventDefault();toggleSpot();return}
+ if(e.key==='Escape'){closePops();return}
+ if(e.altKey&&e.key==='Tab'){e.preventDefault();const ws=$$('.win:not(.minned)');if(ws.length>1){const f=ws.sort((a,b)=>b.style.zIndex-a.style.zIndex);front(f[f.length-1])}return}
+ if(e.ctrlKey&&e.key.toLowerCase()==='q'){const f=$('.win.front');if(f){e.preventDefault();closeWin(f)}return}
+ if(e.ctrlKey&&e.key.toLowerCase()==='d'){e.preventDefault();$$('.win').forEach(w=>{w.classList.add('minned');w.classList.remove('front')});syncDock()}});
+
+// ---------- clock ----------
+function tick(){const d=new Date();const t=d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+ $('#clock').textContent=d.toLocaleDateString([],{weekday:'short',day:'numeric',month:'short'})+'  '+t;
+ $('#tclock').innerHTML=`<span>${esc(t)}</span><span>${esc(d.toLocaleDateString())}</span>`}
+setInterval(tick,15000);
+new MutationObserver(apply).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',apply);
+
+// ---------- start mid-use ----------
+apply();
+const f=openApp('files');f.dataset.dir='Downloads';paint(f);
+openApp('welcome');
+}
+</script>
+</body>
+</html>

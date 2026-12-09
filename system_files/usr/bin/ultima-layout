@@ -1,0 +1,27 @@
+#!/bin/bash
+# Switch the desktop between Ultima's two layouts.
+#   ultima-layout polished   top bar + floating dock, window buttons on the left
+#   ultima-layout familiar   Windows-style taskbar, window buttons on the right
+set -euo pipefail
+
+case "${1:-}" in
+    polished)
+        theme=org.ultima.polished.desktop
+        left=XIA; right=""
+        ;;
+    familiar)
+        theme=org.ultima.familiar.desktop
+        left=""; right=IAX
+        ;;
+    *)
+        echo "Usage: ultima-layout polished|familiar" >&2
+        exit 1
+        ;;
+esac
+
+kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key ButtonsOnLeft "$left"
+kwriteconfig6 --file kwinrc --group org.kde.kdecoration2 --key ButtonsOnRight "$right"
+kwriteconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage "$theme"
+plasma-apply-lookandfeel --apply "$theme" --resetLayout
+qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
+echo "Switched to the ${1} layout."
