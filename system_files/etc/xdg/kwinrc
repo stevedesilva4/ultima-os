@@ -10,3 +10,16 @@ squashEnabled=false
 [Windows]
 ElectricBorderMaximize=true
 ElectricBorderTiling=true
+
+# Liquid glass (Better Blur DX). The effect is off when RefractionStrength is 0.
+# Key names follow the effect's settings page; check them with
+# `kreadconfig6 --file kwinrc --group Effect-better_blur_dx` after changing
+# a value in System Settings › Desktop Effects › Better Blur DX › Refraction.
+[Effect-better_blur_dx]
+BlurStrength=8
+RefractionStrength=12
+RefractionMode=0
+RefractionEdgeSize=4
+RefractionNormalPow=4
+RefractionCornerRadius=18
+RefractionRGBFringing=2
