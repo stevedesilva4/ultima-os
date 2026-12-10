@@ -265,6 +265,15 @@ textarea.np{width:100%;height:100%;border:0;resize:none;padding:10px 12px;font:1
 #barmenu small{float:right;opacity:.6}
 #clock,#tclock{cursor:pointer}
 #tclock{height:40px;border-radius:6px}#tclock:hover{background:var(--hover)}
+#boot{position:absolute;inset:0;z-index:1200;background:#05211e;display:grid;place-items:center;align-content:center;transition:opacity .6s}
+#boot[hidden]{display:none}#boot.fade{opacity:0}
+#boot .em{width:150px;height:150px;opacity:0;transform:scale(.92);transition:opacity .9s ease,transform 1.4s cubic-bezier(.2,.8,.2,1);filter:drop-shadow(0 0 40px rgba(168,85,247,.35))}
+#boot .wm{margin-top:18px;font:800 34px/1 Inter,sans-serif;letter-spacing:.06em;background:linear-gradient(180deg,#a855f7,#ec4899);-webkit-background-clip:text;background-clip:text;color:transparent;opacity:0;transition:opacity .9s .25s}
+#boot.on .em{opacity:1;transform:none}#boot.on .wm{opacity:1}
+#boot .spin{position:absolute;bottom:18%;left:calc(50% - 17px);width:34px;height:34px;opacity:0;transition:opacity .6s .6s}#boot.on .spin{opacity:1}
+#boot .spin i{position:absolute;left:15px;top:0;width:4px;height:9px;border-radius:2px;background:#cfeee9;transform-origin:2px 17px;animation:bspin 1s linear infinite}
+@keyframes bspin{0%{opacity:1}100%{opacity:.15}}
+#boot small{position:absolute;bottom:11%;left:0;right:0;text-align:center;color:#7fb5ad;font-size:12px;opacity:0;transition:opacity .6s .9s}#boot.on small{opacity:.8}
 #lockscr[hidden]{display:none}
 #lockscr{position:absolute;inset:0;z-index:1000;display:grid;place-items:center;background:inherit;color:#fff;cursor:pointer}
 #lockscr::before{content:"";position:absolute;inset:0;background:radial-gradient(90% 110% at 0% 0%,#2346be 0,transparent 62%),radial-gradient(80% 100% at 100% 22%,#5e2daf 0,transparent 60%),radial-gradient(80% 90% at 55% 115%,#137391 0,transparent 62%),#0e1226}
@@ -357,6 +366,7 @@ textarea.np{width:100%;height:100%;border:0;resize:none;padding:10px 12px;font:1
   <div id="barmenu" class="pop lg" role="menu"></div>
   <div id="pwrmenu" class="pop lg" role="menu"><button data-act="lock">Lock</button><button data-act="sleep">Sleep</button><button data-act="signout">Sign out</button><hr><button data-act="restart">Restart</button><button data-act="shutdown">Shut down</button></div>
   <div id="toast" class="lg" role="status"></div>
+  <div id="boot" hidden><img class="em" alt="Ultima"><div class="wm">ULTIMA</div><div class="spin"><i style="transform:rotate(0deg);animation-delay:-1.000s"></i><i style="transform:rotate(30deg);animation-delay:-0.917s"></i><i style="transform:rotate(60deg);animation-delay:-0.833s"></i><i style="transform:rotate(90deg);animation-delay:-0.750s"></i><i style="transform:rotate(120deg);animation-delay:-0.667s"></i><i style="transform:rotate(150deg);animation-delay:-0.583s"></i><i style="transform:rotate(180deg);animation-delay:-0.500s"></i><i style="transform:rotate(210deg);animation-delay:-0.417s"></i><i style="transform:rotate(240deg);animation-delay:-0.333s"></i><i style="transform:rotate(270deg);animation-delay:-0.250s"></i><i style="transform:rotate(300deg);animation-delay:-0.167s"></i><i style="transform:rotate(330deg);animation-delay:-0.083s"></i></div><small>Starting Ultima OS</small></div>
   <div id="lockscr" hidden><div class="lk"><div id="lktime"></div><div id="lkdate"></div><button class="btn" id="lkbtn">Unlock</button><small>Click, or press Enter. The real OS asks for your password.</small></div></div>
 </div>
 <script>
@@ -777,13 +787,15 @@ function menuItem(k){const f=$('.win.front:not(.minned)');
   dark:()=>setTheme('dark'),light:()=>setTheme('light'),'g-liquid':()=>{S.glass='liquid';save();apply()},'g-frosted':()=>{S.glass='frosted';save();apply()},'g-off':()=>{S.glass='off';save();apply()},
   min:()=>f&&(f.classList.add('minned'),f.classList.remove('front'),syncDock()),max:()=>f&&f.classList.toggle('maxed'),tile,desktop:()=>{$$('.win').forEach(w=>{w.classList.add('minned');w.classList.remove('front')});syncDock()},
   ultima:()=>setMode('ultima'),familiar:()=>setMode('familiar'),assist:()=>toggleAssist(true),keys:()=>{const w=openApp('settings');w.dataset.sec='Shortcuts';paint(w)},about:()=>{const w=openApp('settings');w.dataset.sec='About';paint(w)}})[k]?.()}
+function boot(then){const b=$('#boot');b.querySelector('.em').src=HYDRA_BIG;b.className='';b.hidden=false;
+ setTimeout(()=>b.classList.add('on'),400);setTimeout(()=>b.classList.add('fade'),3600);setTimeout(()=>{b.hidden=true;b.className='';then&&then()},4200)}
 function power(kind){closePops();const l=$('#lockscr');l.className=kind==='off'?'off':kind==='sleep'?'dim':'';
  const btn=$('#lkbtn');btn.textContent=kind==='off'?'Turn on':kind==='sleep'?'Wake up':'Unlock';
- if(kind==='restart'){l.className='off';btn.textContent='Restarting…';btn.disabled=true;l.hidden=false;setTimeout(()=>{btn.disabled=false;$$('.win').forEach(w=>{delete open[w.dataset.app];w.remove()});syncDock();power('lock')},1600);return}
+ if(kind==='restart'){l.className='off';btn.textContent='Restarting…';btn.disabled=true;l.hidden=false;setTimeout(()=>{btn.disabled=false;$$('.win').forEach(w=>{delete open[w.dataset.app];w.remove()});syncDock();l.hidden=true;boot(()=>power('lock'))},900);return}
  if(kind==='off'){$$('.win').forEach(w=>{delete open[w.dataset.app];w.remove()});syncDock()}
  lkTick();l.hidden=false;setTimeout(()=>btn.focus(),30)}
 function lkTick(){const d=new Date();$('#lktime').textContent=d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});$('#lkdate').textContent=d.toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'})}
-function unlock(){const l=$('#lockscr');if($('#lkbtn').disabled)return;const wasOff=l.classList.contains('off');if(wasOff){l.className='';$('#lkbtn').textContent='Unlock';lkTick();toast('Ultima OS started.');return}l.hidden=true}
+function unlock(){const l=$('#lockscr');if($('#lkbtn').disabled)return;const wasOff=l.classList.contains('off');if(wasOff){l.hidden=true;boot(()=>{l.className='';$('#lkbtn').textContent='Unlock';lkTick();l.hidden=false});return}l.hidden=true}
 $('#lockscr').addEventListener('click',unlock);
 $('#pwrbtn').addEventListener('click',e=>{e.stopPropagation();const m=$('#pwrmenu'),on=!m.classList.contains('open');$('#pwrmenu').classList.toggle('open',on)});
 $$('[data-menu]').forEach(b=>b.addEventListener('click',()=>barMenu(b)));
@@ -948,6 +960,7 @@ APPWORDS.push(['timetravel','time travel|time machine'],['spaces','spaces'],['co
 apply();
 const f=openApp('files');f.dataset.dir='Downloads';paint(f);
 openApp('welcome');
+if(!/noboot/.test(location.hash+location.search)){$('#lockscr').hidden=true;boot(()=>power('lock'))}
 }
 
 </script>
