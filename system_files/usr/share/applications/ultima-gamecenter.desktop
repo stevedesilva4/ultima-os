@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Game Center
+Name[sw]=Kituo cha Michezo
+Comment=Steam, Epic, GOG, emulators, controllers and game performance
+Exec=ultima-gamecenter
+Icon=ultima-gamecenter
+Categories=Game;
+Keywords=games;steam;epic;gog;proton;emulator;controller;fps;
+StartupWMClass=ultima-gamecenter

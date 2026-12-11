@@ -4,7 +4,7 @@
 # (ultima-flatpak-setup.service). Safe to re-run; installed apps are updated.
 #   ultima-flatpak-setup                 install every group
 #   ultima-flatpak-setup --group dev     install one group (essentials, dev,
-#                                        creative, social, games)
+#                                        creative, social, games, security)
 #   ultima-flatpak-setup --check         only report which IDs exist on Flathub
 set -uo pipefail
 
@@ -22,7 +22,7 @@ flatpak remote-add --system --if-not-exists flathub \
     https://dl.flathub.org/repo/flathub.flatpakrepo
 
 # Essentials go first so the browser and office apps arrive soonest.
-order="essentials dev creative social games"
+order="essentials dev creative social games security"
 [ -n "$group" ] && order=$group
 
 failed=() missing=() done_ok=()

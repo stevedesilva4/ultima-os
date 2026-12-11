@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Security Lab
+Name[sw]=Maabara ya Usalama
+Comment=Hacking and security tools for authorised testing, plus a Kali toolbox
+Exec=ultima-seclab
+Icon=ultima-seclab
+Categories=System;Security;Network;
+Keywords=hacking;pentest;nmap;wireshark;kali;security;
+StartupWMClass=ultima-seclab

@@ -1,72 +1,240 @@
-#!/bin/bash
-# First-run setup, shown once at a user's first login. Three short screens:
-#   1. desktop layout   2. look (theme, accent, glass)   3. the assistant's AI
-# Run it again any time with:  ultima-welcome --again
-set -u
-conf="${XDG_CONFIG_HOME:-$HOME/.config}/ultima"
-flag="$conf/welcome-done"
-[ "${1:-}" = "--again" ] && rm -f "$flag"
-[ -e "$flag" ] && exit 0
-mkdir -p "$conf"
-[ "${1:-}" = "--again" ] || sleep 4   # let Plasma finish starting
+#!/usr/bin/python3
+"""Ultima Welcome: first-run setup, shown once at a user's first login.
+Language, layout, look, assistant, extras and a privacy summary.
+Run it again any time:  ultima-welcome --again
+If PyQt is missing, the older dialog-based setup (ultima-welcome-classic) runs instead.
+"""
+import json
+import os
+import subprocess
+import sys
+import time
 
-title="Welcome to Ultima OS"
-icon=ultima-os
+CONF = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "ultima")
+FLAG = os.path.join(CONF, "welcome-done")
 
-# 1. Layout
-layout=$(kdialog --title "$title (1 of 3)" --icon "$icon" \
-    --radiolist "<h3>Welcome to Ultima OS</h3>How would you like your desktop?" \
-    ultima   "Ultima: centered taskbar and start menu, like Windows 12 (recommended)" on \
-    familiar "Familiar: classic taskbar with the start menu on the left" off \
-    polished "Polished: top bar and dock, like a Mac" off) || layout=ultima
+if "--again" in sys.argv and os.path.exists(FLAG):
+    os.remove(FLAG)
+if os.path.exists(FLAG):
+    sys.exit(0)
 
-# 2. Look
-look=$(kdialog --title "$title (2 of 3)" --icon "$icon" \
-    --radiolist "<h3>Pick a look</h3>Liquid glass makes panels and menus clear glass that bends what's behind them." \
-    dark-liquid  "Dark, liquid glass (recommended)" on \
-    light-liquid "Light, liquid glass" off \
-    dark-frosted "Dark, frosted glass" off \
-    light-solid  "Light, solid (best for older PCs)" off) || look=dark-liquid
-accent=$(kdialog --title "$title (2 of 3)" --icon "$icon" \
-    --combobox "Accent colour" Blue Purple Teal Orange Red Pink --default Blue) || accent=Blue
+sys.path.insert(0, "/usr/lib/ultima")
+try:
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtGui import QIcon
+    from PyQt6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QFrame, QHBoxLayout, QLineEdit,
+                                 QPushButton, QRadioButton, QStackedWidget, QVBoxLayout, QWidget)
+    import ultima_ui as U
+except ImportError:
+    os.execvp("ultima-welcome-classic", ["ultima-welcome-classic"] + sys.argv[1:])
 
-# 3. Assistant
-ai=$(kdialog --title "$title (3 of 3)" --icon "$icon" \
-    --radiolist "<h3>Ultima Assistant</h3>Press <b>Meta+Space</b> and ask your PC to do things, like “tidy my Downloads”.<br>It always asks before installing apps or moving files." \
-    local "Private: AI runs on this PC, works offline (recommended)" on \
-    cloud "Also use a cloud model for hard requests (needs your Anthropic API key)" off \
-    off   "Don't use AI; understand simple requests only" off) || ai=local
+S = {
+    "welcome": {"en": "Welcome to Ultima OS", "sw": "Karibu Ultima OS"},
+    "tag": {"en": "Familiar like Windows, polished like macOS, open like Linux. Let's set it up in a minute.",
+            "sw": "Inajulikana kama Windows, maridadi kama macOS, huru kama Linux. Tuiandae kwa dakika moja."},
+    "lang": {"en": "Language", "sw": "Lugha"},
+    "lang_note": {"en": "Ultima's own apps are in English and Kiswahili. Other apps follow your system language in Settings > Region & Language.",
+                  "sw": "Programu za Ultima ziko kwa Kiingereza na Kiswahili. Programu nyingine hufuata lugha ya mfumo katika Mipangilio > Eneo na Lugha."},
+    "layout": {"en": "Choose your desktop", "sw": "Chagua mpangilio wa eneo-kazi"},
+    "l_ultima": {"en": "<b>Ultima</b> — centered taskbar and Start, like Windows 12 (recommended)", "sw": "<b>Ultima</b> — upau wa kazi katikati, kama Windows 12 (inapendekezwa)"},
+    "l_familiar": {"en": "<b>Familiar</b> — classic taskbar with Start on the left", "sw": "<b>Kawaida</b> — upau wa kazi wa zamani, Anza upande wa kushoto"},
+    "l_polished": {"en": "<b>Polished</b> — top bar and dock, like a Mac", "sw": "<b>Maridadi</b> — upau wa juu na gati, kama Mac"},
+    "look": {"en": "Pick a look", "sw": "Chagua mwonekano"},
+    "dark": {"en": "Dark", "sw": "Giza"}, "light": {"en": "Light", "sw": "Mwanga"},
+    "glass": {"en": "Glass", "sw": "Kioo"},
+    "g_liquid": {"en": "Liquid glass (bends what's behind it)", "sw": "Kioo kiowevu"},
+    "g_frosted": {"en": "Frosted glass", "sw": "Kioo chenye ukungu"},
+    "g_off": {"en": "Solid (best for older PCs)", "sw": "Imara (bora kwa kompyuta za zamani)"},
+    "accent": {"en": "Accent colour", "sw": "Rangi kuu"},
+    "ai": {"en": "Ultima Assistant", "sw": "Msaidizi wa Ultima"},
+    "ai_note": {"en": "Press Meta+Space and ask your PC to do things, like “tidy my Downloads”. It always asks before installing apps or moving files.",
+                "sw": "Bonyeza Meta+Space na uombe kompyuta ifanye kazi, kama “panga Vipakuliwa vyangu”. Huuliza kwanza kabla ya kusakinisha au kuhamisha faili."},
+    "ai_local": {"en": "Private: the AI runs on this PC and works offline (recommended)", "sw": "Faragha: AI inaendeshwa kwenye kompyuta hii, bila mtandao (inapendekezwa)"},
+    "ai_cloud": {"en": "Also use a cloud model for hard requests (needs your Anthropic API key)", "sw": "Pia tumia AI ya wingu kwa maombi magumu (inahitaji ufunguo wako wa Anthropic API)"},
+    "ai_off": {"en": "No AI: understand simple requests only", "sw": "Bila AI: maombi rahisi tu"},
+    "key": {"en": "API key (stored only on this PC, readable by you alone)", "sw": "Ufunguo wa API (unahifadhiwa kwenye kompyuta hii tu)"},
+    "extras": {"en": "Extras", "sw": "Ziada"},
+    "x_note": {"en": "Steam, Heroic, Lutris, emulators, VS Code, PyCharm, Chrome and 40+ more apps are installing in the background now. These extras are optional:",
+               "sw": "Steam, Heroic, Lutris, VS Code, PyCharm, Chrome na programu 40+ zaidi zinasakinishwa sasa. Hizi ni za hiari:"},
+    "x_kali": {"en": "Kali Linux toolbox for Security Lab (top 10 tools, about 1 GB)", "sw": "Zana za Kali Linux kwa Maabara ya Usalama (takriban GB 1)"},
+    "x_overlay": {"en": "Show FPS and temperatures in games (MangoHud)", "sw": "Onyesha FPS na joto kwenye michezo (MangoHud)"},
+    "x_git": {"en": "Set up Git and GitHub now (opens Dev Center)", "sw": "Weka Git na GitHub sasa (hufungua Kituo cha Wasanidi)"},
+    "privacy": {"en": "Your privacy", "sw": "Faragha yako"},
+    "p_body": {"en": "<ul><li><b>No ads and no tracking.</b> Ultima OS sends no usage data anywhere.</li>"
+                     "<li><b>Time Travel</b> keeps hourly versions of your files on this PC only.</li>"
+                     "<li><b>Search</b> and the <b>Assistant</b> run on this PC unless you added a cloud key.</li>"
+                     "<li><b>Updates</b> download in the background; the last working version is always kept, so you can go back at boot.</li></ul>"
+                     "Full details: <a href='https://stevedesilva4.github.io/ultima-os/privacy.html'>privacy page</a>.",
+               "sw": "<ul><li><b>Hakuna matangazo wala ufuatiliaji.</b> Ultima OS haitumi data yako popote.</li>"
+                     "<li><b>Safari ya Wakati</b> huhifadhi matoleo ya faili zako kila saa, kwenye kompyuta hii tu.</li>"
+                     "<li><b>Utafutaji</b> na <b>Msaidizi</b> hufanya kazi kwenye kompyuta hii isipokuwa umeongeza ufunguo wa wingu.</li>"
+                     "<li><b>Masasisho</b> hupakuliwa chinichini; toleo la mwisho linalofanya kazi huhifadhiwa ili urudi nyuma.</li></ul>"
+                     "Maelezo kamili: <a href='https://stevedesilva4.github.io/ultima-os/privacy.html'>ukurasa wa faragha</a>."},
+    "back": {"en": "Back", "sw": "Nyuma"}, "next": {"en": "Next", "sw": "Endelea"},
+    "finish": {"en": "Start using Ultima", "sw": "Anza kutumia Ultima"},
+    "step": {"en": "Step {n} of {total}", "sw": "Hatua {n} kati ya {total}"},
+    "done_t": {"en": "You're all set", "sw": "Uko tayari"},
+    "done_b": {"en": "Your apps are installing in the background. Press Meta+Space to ask Ultima for anything.",
+               "sw": "Programu zako zinasakinishwa chinichini. Bonyeza Meta+Space kuomba chochote."},
+}
+ACCENTS = [("Teal", "#12a594"), ("Blue", "#3a78f0"), ("Purple", "#8b5cf6"), ("Pink", "#d6409f"), ("Orange", "#f76b15"), ("Red", "#e5484d")]
 
-touch "$flag"
 
-# Apply. The layout comes last because it restarts the panels.
-case "$look" in
-    dark-*)  plasma-apply-colorscheme BreezeDark >/dev/null 2>&1 ;;
-    light-*) plasma-apply-colorscheme BreezeLight >/dev/null 2>&1 ;;
-esac
-case "$accent" in
-    Purple) hex="#8b5cf6" ;; Teal) hex="#12a594" ;; Orange) hex="#f76b15" ;;
-    Red) hex="#e5484d" ;; Pink) hex="#d6409f" ;; *) hex="#3a78f0" ;;
-esac
-plasma-apply-colorscheme --accent-color "$hex" >/dev/null 2>&1 || true
-glass=${look#*-}; [ "$glass" = solid ] && glass=off
-ultima-assistant --do set_glass "{\"level\": \"$glass\"}" >/dev/null 2>&1 || true
+def run(argv):
+    try:
+        subprocess.run(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
 
-case "$ai" in
-    cloud)
-        key=$(kdialog --title "$title" --password "Paste your Anthropic API key. It is stored only on this PC, readable by you alone.") || key=""
-        if [ -n "$key" ]; then
-            umask 077
-            printf '%s\n' "$key" > "$conf/anthropic-key"
-        fi
-        ;;
-    off)
-        printf '{"backend": "rules"}\n' > "$conf/assistant.json"
-        ;;
-esac
 
-if [ "$layout" != "ultima" ]; then
-    /usr/bin/ultima-layout "$layout" >/dev/null 2>&1
-fi
-notify-send -a "Ultima OS" -i ultima-os "You're all set" \
-    "Your apps are installing in the background. Press Meta+Space to ask Ultima for anything."
+class Welcome(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setObjectName("root")
+        self.setWindowIcon(QIcon.fromTheme("ultima-os"))
+        self.resize(760, 560)
+        self.v = QVBoxLayout(self); self.v.setContentsMargins(22, 22, 22, 18)
+        self.choice = {"lang": U.lang(), "layout": "ultima", "theme": "dark", "glass": "liquid",
+                       "accent": "#12a594", "ai": "local", "key": "", "kali": False, "overlay": False, "git": False}
+        self.build()
+
+    def build(self):
+        while self.v.count():
+            it = self.v.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        self.t = U.T(S, self.choice["lang"])
+        self.setWindowTitle(self.t("welcome"))
+        self.v.addWidget(U.hero(self.t("welcome"), self.t("tag"), "ultima-os"))
+        self.stack = QStackedWidget()
+        for page in (self.p_lang, self.p_layout, self.p_look, self.p_ai, self.p_extras, self.p_privacy):
+            self.stack.addWidget(page())
+        self.v.addWidget(self.stack, 1)
+        nav = QHBoxLayout()
+        self.step = U.label("", "muted", wrap=False)
+        self.back = QPushButton(self.t("back")); self.nextb = QPushButton(self.t("next")); self.nextb.setObjectName("primary")
+        self.back.clicked.connect(lambda: self.go(-1)); self.nextb.clicked.connect(lambda: self.go(1))
+        nav.addWidget(self.step); nav.addStretch(1); nav.addWidget(self.back); nav.addWidget(self.nextb)
+        self.v.addLayout(nav)
+        self.go(0)
+
+    def page(self, title, *widgets):
+        w = QWidget(); v = QVBoxLayout(w); v.setContentsMargins(4, 14, 4, 4); v.setSpacing(8)
+        v.addWidget(U.label(title, "h2"))
+        for x in widgets:
+            v.addWidget(x)
+        v.addStretch(1)
+        return w
+
+    def radios(self, key, options):
+        box = QFrame(); box.setObjectName("card")
+        v = QVBoxLayout(box); v.setContentsMargins(14, 10, 14, 10)
+        grp = QButtonGroup(box)
+        for value, text in options:
+            row = QHBoxLayout()
+            r = QRadioButton(); r.setChecked(self.choice[key] == value)
+            r.toggled.connect(lambda on, val=value: on and self.set(key, val))
+            grp.addButton(r)
+            lb = U.label(text); lb.mousePressEvent = lambda _e, b=r: b.setChecked(True)
+            row.addWidget(r); row.addWidget(lb, 1)
+            v.addLayout(row)
+        box.group = grp
+        return box
+
+    def set(self, key, value):
+        self.choice[key] = value
+        if key == "lang":
+            U.set_lang(value)
+            i = self.stack.currentIndex()
+            self.build(); self.stack.setCurrentIndex(i); self.go(0)
+        if key == "ai" and hasattr(self, "keyedit"):
+            self.keyedit.setVisible(value == "cloud")
+
+    def p_lang(self):
+        return self.page(self.t("lang"), self.radios("lang", [("en", "English"), ("sw", "Kiswahili")]), U.label(self.t("lang_note"), "muted"))
+
+    def p_layout(self):
+        return self.page(self.t("layout"), self.radios("layout", [("ultima", self.t("l_ultima")), ("familiar", self.t("l_familiar")), ("polished", self.t("l_polished"))]))
+
+    def p_look(self):
+        theme = self.radios("theme", [("dark", self.t("dark")), ("light", self.t("light"))])
+        glass = self.radios("glass", [("liquid", self.t("g_liquid")), ("frosted", self.t("g_frosted")), ("off", self.t("g_off"))])
+        acc = QComboBox()
+        for name, hexv in ACCENTS:
+            acc.addItem(name, hexv)
+        acc.setCurrentIndex([h for _, h in ACCENTS].index(self.choice["accent"]))
+        acc.currentIndexChanged.connect(lambda i: self.set("accent", acc.itemData(i)))
+        return self.page(self.t("look"), theme, U.label(f"<b>{self.t('glass')}</b>"), glass, U.label(f"<b>{self.t('accent')}</b>"), acc)
+
+    def p_ai(self):
+        self.keyedit = QLineEdit(self.choice["key"]); self.keyedit.setEchoMode(QLineEdit.EchoMode.Password)
+        self.keyedit.setPlaceholderText(self.t("key"))
+        self.keyedit.textChanged.connect(lambda s: self.choice.__setitem__("key", s.strip()))
+        self.keyedit.setVisible(self.choice["ai"] == "cloud")
+        return self.page(self.t("ai"), U.label(self.t("ai_note"), "muted"),
+                         self.radios("ai", [("local", self.t("ai_local")), ("cloud", self.t("ai_cloud")), ("off", self.t("ai_off"))]), self.keyedit)
+
+    def p_extras(self):
+        boxes = []
+        for key in ("kali", "overlay", "git"):
+            c = QCheckBox(self.t("x_" + key)); c.setChecked(self.choice[key])
+            c.toggled.connect(lambda on, k=key: self.choice.__setitem__(k, on))
+            boxes.append(c)
+        return self.page(self.t("extras"), U.label(self.t("x_note"), "muted"), *boxes)
+
+    def p_privacy(self):
+        return self.page(self.t("privacy"), U.label(self.t("p_body")))
+
+    def go(self, d):
+        i = max(0, min(self.stack.count() - 1, self.stack.currentIndex() + d))
+        if d > 0 and self.stack.currentIndex() == self.stack.count() - 1:
+            return self.finish()
+        self.stack.setCurrentIndex(i)
+        self.back.setEnabled(i > 0)
+        self.nextb.setText(self.t("finish") if i == self.stack.count() - 1 else self.t("next"))
+        self.step.setText(self.t("step", n=i + 1, total=self.stack.count()))
+
+    def finish(self):
+        apply(self.choice)
+        self.close()
+
+
+def apply(c):
+    """Apply the choices. The layout goes last because it restarts the panels."""
+    os.makedirs(CONF, exist_ok=True)
+    U.set_lang(c["lang"])
+    open(FLAG, "w").close()
+    run(["plasma-apply-colorscheme", "BreezeDark" if c["theme"] == "dark" else "BreezeLight"])
+    run(["plasma-apply-colorscheme", "--accent-color", c["accent"]])
+    run(["ultima-assistant", "--do", "set_glass", json.dumps({"level": c["glass"]})])
+    if c["ai"] == "cloud" and c["key"]:
+        old = os.umask(0o077)
+        with open(os.path.join(CONF, "anthropic-key"), "w") as f:
+            f.write(c["key"] + "\n")
+        os.umask(old)
+    elif c["ai"] == "off":
+        with open(os.path.join(CONF, "assistant.json"), "w") as f:
+            json.dump({"backend": "rules"}, f)
+    if c["overlay"]:
+        env = os.path.expanduser("~/.config/environment.d/ultima-gaming.conf")
+        os.makedirs(os.path.dirname(env), exist_ok=True)
+        with open(env, "w") as f:
+            f.write("# Written by Ultima Welcome\nMANGOHUD=1\n")
+    if c["kali"]:
+        U.in_terminal("distrobox create --yes --name ultima-kali --image docker.io/kalilinux/kali-rolling:latest && "
+                      "distrobox enter ultima-kali -- sudo apt-get update && "
+                      "distrobox enter ultima-kali -- sudo DEBIAN_FRONTEND=noninteractive apt-get install -y kali-tools-top10")
+    if c["git"]:
+        U.launch(["ultima-devcenter"])
+    if c["layout"] != "ultima":
+        run(["ultima-layout", c["layout"]])
+    t = U.T(S, c["lang"])
+    run(["notify-send", "-a", "Ultima OS", "-i", "ultima-os", t("done_t"), t("done_b")])
+
+
+if __name__ == "__main__":
+    if "--again" not in sys.argv and "--no-wait" not in sys.argv:
+        time.sleep(4)   # let Plasma finish starting
+    a = U.app(sys.argv, "Ultima Welcome", "ultima-welcome")
+    w = Welcome(); w.show()
+    sys.exit(a.exec())

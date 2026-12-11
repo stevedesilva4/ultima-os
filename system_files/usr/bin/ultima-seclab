@@ -1,0 +1,191 @@
+#!/usr/bin/python3
+"""Ultima Security Lab: the security and hacking tools that come with
+Ultima OS, explained and one click away, plus a full Kali Linux toolbox and
+checks that keep this PC safe.
+"""
+import os
+import subprocess
+import sys
+
+sys.path.insert(0, "/usr/lib/ultima")
+from ultima_ui import (T, app, card, hero, scroll, SideApp, label, launch, in_terminal,
+                       flatpak_installed, have, info, ask, q, CONF)
+
+S = {
+    "title": {"en": "Security Lab", "sw": "Maabara ya Usalama"},
+    "home": {"en": "Start here", "sw": "Anza hapa"},
+    "net": {"en": "Network", "sw": "Mtandao"},
+    "web": {"en": "Websites", "sw": "Tovuti"},
+    "pw": {"en": "Passwords", "sw": "Nywila"},
+    "wifi": {"en": "Wi-Fi", "sw": "Wi-Fi"},
+    "re": {"en": "Reverse engineering", "sw": "Uhandisi wa nyuma"},
+    "kali": {"en": "Kali toolbox", "sw": "Zana za Kali"},
+    "protect": {"en": "Protect this PC", "sw": "Linda kompyuta hii"},
+    "rules": {"en": "Only test computers, networks and websites that you own or have written permission to test. Testing anything else is illegal in most countries, Kenya included (Computer Misuse and Cybercrimes Act, 2018).",
+              "sw": "Jaribu tu kompyuta, mitandao na tovuti unazomiliki au una ruhusa ya maandishi kuzijaribu. Kujaribu nyingine ni kinyume cha sheria katika nchi nyingi, ikiwemo Kenya (Sheria ya Matumizi Mabaya ya Kompyuta na Uhalifu wa Mtandao, 2018)."},
+}
+t = T(S)
+
+KALI = "ultima-kali"
+
+# (command or flatpak id, name, what it does, how to start it)
+TOOLS = {
+    "net": [
+        ("nmap", "Nmap", "Finds the devices on a network and the services they run.", "nmap --help | less"),
+        ("wireshark", "Wireshark", "Captures and inspects network traffic, packet by packet.", "@wireshark"),
+        ("tcpdump", "tcpdump", "Command-line packet capture.", "man tcpdump"),
+        ("masscan", "Masscan", "Very fast port scanner for large networks.", "masscan --help | less"),
+        ("ettercap", "Ettercap", "Tests networks against man-in-the-middle attacks.", "man ettercap"),
+        ("hping3", "hping3", "Crafts custom packets to test firewalls.", "man hping3"),
+        ("ncat", "Ncat", "Reads and writes data across network connections.", "ncat --help | less"),
+        ("socat", "socat", "Relays data between almost any two endpoints.", "man socat"),
+        ("mtr", "mtr", "Traceroute and ping together, to find where a connection slows.", "mtr --help | less"),
+        ("wg", "WireGuard", "Fast, modern VPN tunnels.", "man wg"),
+    ],
+    "web": [
+        ("org.zaproxy.ZAP", "OWASP ZAP", "Finds security holes in web apps with an intercepting proxy and an automatic scanner.", "@flatpak"),
+        ("sqlmap", "sqlmap", "Detects and tests SQL injection.", "sqlmap -h | less"),
+        ("nikto", "Nikto", "Scans web servers for dangerous files and outdated software.", "nikto -Help | less"),
+        ("whois", "whois", "Looks up who owns a domain.", "man whois"),
+        ("dig", "dig", "Looks up DNS records.", "man dig"),
+    ],
+    "pw": [
+        ("john", "John the Ripper", "Tests password hashes against wordlists and rules.", "john | less"),
+        ("hashcat", "hashcat", "GPU password recovery, for hashes you are allowed to test.", "hashcat --help | less"),
+        ("hydra", "Hydra", "Tests login services for weak passwords.", "hydra -h | less"),
+    ],
+    "wifi": [
+        ("aircrack-ng", "Aircrack-ng", "Audits Wi-Fi networks: capture, analyse and test WPA keys. Needs a Wi-Fi adapter that supports monitor mode.", "aircrack-ng --help | less"),
+    ],
+    "re": [
+        ("org.ghidra_sre.Ghidra", "Ghidra", "The NSA's open-source reverse-engineering suite: disassembler and decompiler.", "@flatpak"),
+        ("rizin", "Rizin", "Command-line reverse-engineering framework.", "rizin -h | less"),
+        ("binwalk", "binwalk", "Finds and extracts files hidden inside firmware images.", "binwalk --help | less"),
+        ("gdb", "GDB", "The GNU debugger.", "gdb"),
+        ("strace", "strace", "Shows every system call a program makes.", "man strace"),
+    ],
+}
+
+
+def present(cmd):
+    return flatpak_installed(cmd) if cmd.count(".") >= 2 else have(cmd)
+
+
+class Lab(SideApp):
+    def __init__(self):
+        super().__init__(t("title"), "ultima-seclab")
+        self.add(t("home"), "security-high", self.home)
+        for key, icon in (("net", "network-wired"), ("web", "internet-web-browser"), ("pw", "dialog-password"),
+                          ("wifi", "network-wireless"), ("re", "code-context")):
+            self.add(t(key), icon, lambda k=key: self.tools(k))
+        self.add(t("kali"), "utilities-terminal", self.kali)
+        self.add(t("protect"), "security-medium", self.protect)
+
+    def home(self):
+        n = sum(present(c) for tools in TOOLS.values() for c, *_ in tools)
+        total = sum(len(v) for v in TOOLS.values())
+        return scroll([
+            card("Rules of the lab", t("rules"), [], icon="dialog-warning"),
+            card("What's here", f"{n} of {total} tools are installed and ready. Pick a group on the left. "
+                 "Each tool opens in the Terminal with its help page, so you can learn it as you go.", []),
+            card("Want everything?", "The Kali toolbox adds Kali Linux's full set of 600+ tools in a separate container, "
+                 "without touching the rest of Ultima OS.", [("Open Kali toolbox", lambda: self.nav.setCurrentRow(6), True)]),
+            card("Practise legally", "Free practice targets: <a href='https://tryhackme.com'>TryHackMe</a>, "
+                 "<a href='https://www.hackthebox.com'>Hack The Box</a>, <a href='https://portswigger.net/web-security'>PortSwigger Academy</a> "
+                 "and <a href='https://overthewire.org'>OverTheWire</a>.", []),
+        ], hero(t("title"), "Learn to attack so you can defend. Every tool here is for authorised testing.", "ultima-seclab"))
+
+    def tools(self, key):
+        cards = []
+        for cmd, name, desc, how in TOOLS[key]:
+            if present(cmd):
+                btn = ("Open", lambda _=0, c=cmd, h=how: self.open_tool(c, h), True)
+            else:
+                btn = ("Get it in Kali", lambda: self.nav.setCurrentRow(6), False)
+            cards.append(card(name, desc, [btn]))
+        if key == "net" and have("wireshark"):
+            cards.append(card("Allow packet capture for me",
+                              "Wireshark and tcpdump need permission to capture. This adds you to the wireshark group (asks for your password once).",
+                              [("Allow", self.allow_capture, False)]))
+        if key == "wifi":
+            cards.append(card("Your Wi-Fi adapter", self.wifi_text(), []))
+        return scroll(cards)
+
+    def open_tool(self, cmd, how):
+        if how == "@flatpak":
+            launch(["flatpak", "run", cmd])
+        elif how == "@wireshark":
+            launch(["wireshark"])
+        else:
+            in_terminal(f"echo {q('Ultima Security Lab: ' + cmd)}; echo; {how}; exec bash", hold=False)
+
+    def allow_capture(self):
+        user = os.environ.get("USER") or os.getlogin()
+        script = ("grep -q '^wireshark:' /etc/group || grep '^wireshark:' /usr/lib/group >> /etc/group; "
+                  f"usermod -aG wireshark {q(user)}")
+        r = subprocess.run(["pkexec", "sh", "-c", script])
+        if r.returncode == 0:
+            info(self, "Packet capture", "Done. Sign out and back in, then Wireshark can capture.")
+
+    def wifi_text(self):
+        if not have("iw"):
+            return "Can't check: the iw tool is missing."
+        out = subprocess.run(["iw", "list"], capture_output=True, text=True).stdout
+        if not out:
+            return "No Wi-Fi adapter found."
+        modes = out.split("Supported interface modes:", 1)[-1].split("Band", 1)[0]
+        return ("Supports monitor mode, so it can be used for Wi-Fi audits." if "monitor" in modes
+                else "This adapter does not support monitor mode. A USB adapter such as the Alfa AWUS036ACM does.")
+
+    # ---- Kali ----
+    def kali(self):
+        exists = have("distrobox") and KALI in subprocess.run(["distrobox", "list", "--no-color"], capture_output=True, text=True).stdout
+        cards = [card("Kali Linux toolbox",
+                      "Kali runs in a container that shares your home folder and screen, so its tools feel built in. "
+                      "It does not change Ultima OS, and you can remove it any time." +
+                      ("<br><b>Installed.</b>" if exists else "<br>Not set up yet."),
+                      [("Open Kali terminal", lambda: in_terminal(f"distrobox enter {KALI}", hold=False), True)] if exists else [])]
+        sets = [("Top 10", "kali-tools-top10", "The ten most used Kali tools. About 1 GB."),
+                ("Web apps", "kali-tools-web", "Burp Suite Community, gobuster, ffuf, wfuzz and more. About 2 GB."),
+                ("Wireless", "kali-tools-wireless", "Wi-Fi, Bluetooth and radio tools. About 1 GB."),
+                ("Everything, no desktop apps", "kali-linux-headless", "Every command-line tool Kali ships. About 8 GB.")]
+        for name, meta, desc in sets:
+            cmd = (f"distrobox create --yes --name {KALI} --image docker.io/kalilinux/kali-rolling:latest && " if not exists else "") + \
+                  f"distrobox enter {KALI} -- sudo apt-get update && distrobox enter {KALI} -- sudo DEBIAN_FRONTEND=noninteractive apt-get install -y {meta} " \
+                  f"&& echo && echo 'Ready. Open the Kali terminal from Security Lab.'"
+            cards.append(card(name, desc, [("Install", lambda _=0, c=cmd: in_terminal(c), not exists)]))
+        if exists:
+            cards.append(card("Remove the Kali toolbox", "Deletes the container and its tools. Your files are not touched.",
+                              [("Remove", self.remove_kali, False)]))
+        return scroll(cards)
+
+    def remove_kali(self):
+        if ask(self, "Remove Kali", "Remove the Kali toolbox and all its tools?"):
+            subprocess.run(["distrobox", "rm", "--force", KALI])
+            self.refresh()
+
+    # ---- defence ----
+    def protect(self):
+        def out(argv):
+            try:
+                return subprocess.run(argv, capture_output=True, text=True, timeout=10).stdout.strip()
+            except (OSError, subprocess.TimeoutExpired):
+                return ""
+        fw = out(["firewall-cmd", "--state"]) or "unknown"
+        sb = out(["mokutil", "--sb-state"]) or "unknown"
+        return scroll([
+            card("Firewall", f"State: <b>{fw}</b>. Open the firewall settings to see and change what is allowed in.",
+                 [("Open firewall settings", lambda: launch(["systemsettings", "kcm_firewall"]), False)]),
+            card("Secure Boot", f"{sb}. With Secure Boot on, only signed boot software can start.", []),
+            card("Virus scan", "Scans your Downloads folder with ClamAV. Useful before sending files to Windows users.",
+                 [("Scan Downloads", lambda: in_terminal("sudo freshclam; clamscan -r --bell -i ~/Downloads"), True)]),
+            card("Security audit", "Lynis checks this PC's settings and suggests hardening steps.",
+                 [("Run audit", lambda: in_terminal("sudo lynis audit system"), False)]),
+            card("Updates", "Ultima OS updates itself in the background and keeps the previous version, so a bad update can be undone at boot.", []),
+        ])
+
+
+if __name__ == "__main__":
+    a = app(sys.argv, t("title"), "ultima-seclab")
+    w = Lab(); w.show()
+    sys.exit(a.exec())

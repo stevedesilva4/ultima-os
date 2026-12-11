@@ -1,0 +1,31 @@
+name: Hardware report
+description: Tell us how Ultima OS works on your PC or laptop
+title: "Hardware: <brand and model>"
+labels: [hardware]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for testing. Open **Hardware Check** on Ultima OS, press **Share with the Ultima team**, and paste the report below.
+  - type: textarea
+    id: report
+    attributes:
+      label: Hardware Check report
+      description: Pasted from Hardware Check (or `ultima-hwcheck --report` in a terminal).
+      render: markdown
+    validations:
+      required: true
+  - type: checkboxes
+    id: manual
+    attributes:
+      label: Tested by hand (tick what works)
+      options:
+        - label: Sleep and wake with the lid
+        - label: Headphone jack and microphone
+        - label: HDMI or USB-C display
+        - label: Brightness, volume and keyboard-light keys
+        - label: Webcam in a video call
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: Problems, battery life, how it compares with Windows.

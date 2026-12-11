@@ -3,6 +3,6 @@ Type=Application
 Name=Install Windows App
 Comment=Install a Windows program (.exe or .msi) like a normal app
 Exec=ultima-exe %f
-Icon=wine
+Icon=ultima-windowsapps
 MimeType=application/x-ms-dos-executable;application/x-msdownload;application/x-msi;application/x-ms-installer;application/vnd.microsoft.portable-executable;
 NoDisplay=true

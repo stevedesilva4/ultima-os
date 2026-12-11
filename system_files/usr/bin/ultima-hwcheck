@@ -1,0 +1,189 @@
+#!/usr/bin/python3
+"""Ultima Hardware Check: tests that this PC's parts work on Ultima OS and
+writes a report that can be shared to help support more laptops.
+
+    ultima-hwcheck            open the app
+    ultima-hwcheck --report   print the report (Markdown) and save it to ~/ultima-hardware-report.md
+"""
+import datetime
+import glob
+import os
+import platform
+import re
+import subprocess
+import sys
+
+OK, WARN, BAD = "ok", "warn", "bad"
+ISSUE_URL = "https://github.com/stevedesilva4/ultima-os/issues/new?template=hardware-report.yml"
+REPORT = os.path.expanduser("~/ultima-hardware-report.md")
+
+
+def sh(argv, timeout=10):
+    try:
+        r = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+        return r.stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def read(path):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def lspci_k():
+    """[(class, name, driver)] for display, network and audio devices."""
+    out, devs, cur = sh(["lspci", "-k"]), [], None
+    for line in out.splitlines():
+        if not line.startswith(("\t", " ")):
+            m = re.match(r"\S+ ([^:]+): (.*)", line)
+            cur = [m.group(1), m.group(2), ""] if m else None
+            if cur:
+                devs.append(cur)
+        elif cur and "Kernel driver in use:" in line:
+            cur[2] = line.split(":", 1)[1].strip()
+    return devs
+
+
+def checks():
+    res = []  # (area, status, detail)
+    # Machine
+    vendor = read("/sys/class/dmi/id/sys_vendor"); model = read("/sys/class/dmi/id/product_name")
+    res.append(("Computer", OK, f"{vendor} {model}".strip() or "Unknown"))
+    cpu = next((l.split(":", 1)[1].strip() for l in read("/proc/cpuinfo").splitlines() if l.startswith("model name")), platform.processor())
+    st = OK
+    m = re.search(r"i[3579]-(\d{4,5})", cpu)
+    if m:
+        num = m.group(1)   # i7-4600U is gen 4, i5-8250U gen 8, i7-1165G7 gen 11, i7-12700H gen 12
+        gen = int(num[:2]) if num.startswith("1") else int(num[0])
+        st = OK if gen >= 8 else WARN
+        cpu += f" (Intel gen {gen}" + (", supported; Light mode recommended)" if gen < 8 else ")")
+    res.append(("Processor", st, cpu))
+    mem_kb = int(next((l.split()[1] for l in read("/proc/meminfo").splitlines() if l.startswith("MemTotal")), "0"))
+    gb = round(mem_kb / 1048576, 1)
+    res.append(("Memory", OK if gb >= 7.5 else WARN if gb >= 3.5 else BAD, f"{gb} GB" + ("" if gb >= 7.5 else " (Light mode recommended)")))
+    devs = lspci_k()
+    # Graphics
+    gpus = [d for d in devs if d[0] in ("VGA compatible controller", "3D controller", "Display controller")]
+    if not gpus:
+        res.append(("Graphics", BAD, "No graphics device found"))
+    for _, name, drv in gpus:
+        st = OK if drv in ("i915", "xe", "amdgpu", "nvidia", "radeon", "virtio-pci", "virtio_gpu", "qxl", "bochs-drm") else BAD if drv in ("", "nouveau") else WARN
+        note = " (slow open driver; use the NVIDIA edition)" if drv == "nouveau" else "" if drv else " (no driver loaded)"
+        res.append(("Graphics", st, f"{name}: {drv or 'none'}{note}"))
+    # Wi-Fi
+    wifi = [os.path.basename(os.path.dirname(p)) for p in glob.glob("/sys/class/net/*/wireless")]
+    if wifi:
+        drv = os.path.basename(os.path.realpath(f"/sys/class/net/{wifi[0]}/device/driver"))
+        state = read(f"/sys/class/net/{wifi[0]}/operstate")
+        res.append(("Wi-Fi", OK, f"{wifi[0]} ({drv}), {'connected' if state == 'up' else 'not connected'}"))
+    else:
+        nets = [d for d in devs if d[0] == "Network controller"]
+        res.append(("Wi-Fi", BAD if nets else WARN, f"{nets[0][1]} found but no driver loaded" if nets else "No Wi-Fi adapter found"))
+    # Bluetooth
+    bt = glob.glob("/sys/class/bluetooth/hci*")
+    res.append(("Bluetooth", OK if bt else WARN, "Adapter found" if bt else "No adapter found (or it is switched off)"))
+    # Audio
+    sinks = sh(["pactl", "list", "short", "sinks"])
+    real = [l for l in sinks.splitlines() if "auto_null" not in l]
+    res.append(("Sound", OK if real else BAD, f"{len(real)} output(s)" if real else "No sound output found"))
+    # Camera
+    cams = sorted(glob.glob("/dev/video*"))
+    res.append(("Camera", OK if cams else WARN, f"{len(cams)} video device(s)" if cams else "No camera found. Some new laptops (Intel IPU6 cameras) are not supported by Linux yet"))
+    # Input
+    inputs = read("/proc/bus/input/devices")
+    tp = re.search(r'N: Name="([^"]*(Touchpad|TouchPad|Trackpad)[^"]*)"', inputs)
+    res.append(("Touchpad", OK if tp else WARN, tp.group(1) if tp else "None found (fine on a desktop PC)"))
+    ts = re.search(r'N: Name="([^"]*(Touchscreen|ELAN|Wacom)[^"]*)"', inputs)
+    if ts:
+        res.append(("Touch screen / pen", OK, ts.group(1)))
+    fp = sh(["fprintd-list", os.environ.get("USER", "root")])
+    if fp:
+        res.append(("Fingerprint", WARN if "No devices" in fp else OK, "Not found, or not supported yet" if "No devices" in fp else "Reader found. Add a finger in Settings > Users"))
+    # Power
+    bats = glob.glob("/sys/class/power_supply/BAT*")
+    if bats:
+        b = bats[0]
+        full, design = read(f"{b}/energy_full") or read(f"{b}/charge_full"), read(f"{b}/energy_full_design") or read(f"{b}/charge_full_design")
+        health = f", health {round(100 * int(full) / int(design))}%" if full.isdigit() and design.isdigit() and int(design) else ""
+        res.append(("Battery", OK, f"{read(b + '/capacity')}% {read(b + '/status').lower()}{health}"))
+    bl = glob.glob("/sys/class/backlight/*")
+    if bats:
+        res.append(("Screen brightness", OK if bl else WARN, "Adjustable" if bl else "Brightness control not found"))
+    sleep = read("/sys/power/mem_sleep")
+    res.append(("Sleep", OK if sleep else WARN, f"Modes: {sleep}" if sleep else "Sleep not available"))
+    # Security
+    sb = sh(["mokutil", "--sb-state"])
+    res.append(("Secure Boot", OK, sb or "Unknown (BIOS mode or mokutil missing)"))
+    # Firmware warnings from this boot
+    log = sh(["journalctl", "-k", "-b", "--no-pager", "-q", "-p", "warning"], timeout=20)
+    missing = sorted(set(re.findall(r"firmware: failed to load (\S+)", log)))
+    if missing:
+        res.append(("Firmware", WARN, "Missing: " + ", ".join(missing[:6])))
+    else:
+        res.append(("Firmware", OK, "No missing firmware this boot"))
+    return res
+
+
+def report(res):
+    os_name = next((l.split("=", 1)[1].strip('"') for l in read("/etc/os-release").splitlines() if l.startswith("PRETTY_NAME=")), "Ultima OS")
+    icon = {OK: "✅", WARN: "⚠️", BAD: "❌"}
+    lines = [f"# Ultima OS hardware report", "",
+             f"- System: {os_name}, kernel {platform.release()}",
+             f"- Date: {datetime.date.today().isoformat()}", "",
+             "| Part | Result | Details |", "|---|---|---|"]
+    lines += [f"| {a} | {icon[s]} | {d.replace('|', '/')} |" for a, s, d in res]
+    lines += ["", "Please also note what you tested by hand: sleep and wake with the lid, headphone jack, HDMI, USB-C display, keyboard light and the function keys."]
+    return "\n".join(lines) + "\n"
+
+
+def gui():
+    sys.path.insert(0, "/usr/lib/ultima")
+    from ultima_ui import app, hero, scroll, label, launch, info
+    from PyQt6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QPushButton, QWidget, QVBoxLayout, QApplication
+    a = app(sys.argv, "Hardware Check", "ultima-hwcheck")
+    w = QWidget(); w.setObjectName("root"); w.setWindowTitle("Hardware Check"); w.resize(820, 680)
+    v = QVBoxLayout(w); v.setContentsMargins(0, 0, 0, 0)
+    res = checks()
+    grid = QFrame(); grid.setObjectName("card")
+    g = QGridLayout(grid); g.setContentsMargins(16, 12, 16, 12); g.setHorizontalSpacing(16)
+    names = {OK: ("ok", "Works"), WARN: ("warn", "Check"), BAD: ("bad", "Problem")}
+    for i, (area, st, detail) in enumerate(res):
+        g.addWidget(label(f"<b>{area}</b>", wrap=False), i, 0)
+        g.addWidget(label(names[st][1], names[st][0], wrap=False), i, 1)
+        g.addWidget(label(detail, "muted"), i, 2)
+    g.setColumnStretch(2, 1)
+    bad = sum(1 for r in res if r[1] == BAD); warn = sum(1 for r in res if r[1] == WARN)
+    summary = "Everything we can test works." if not bad and not warn else f"{bad} problem(s) and {warn} thing(s) to check."
+    row = QWidget(); h = QHBoxLayout(row); h.setContentsMargins(0, 0, 0, 0)
+    save = QPushButton("Save report"); share = QPushButton("Share with the Ultima team"); share.setObjectName("primary")
+
+    def do_save():
+        open(REPORT, "w").write(report(res))
+        info(w, "Saved", f"Saved to {REPORT}")
+
+    def do_share():
+        text = report(res)
+        open(REPORT, "w").write(text)
+        QApplication.clipboard().setText(text)
+        info(w, "Share", "The report is copied. A GitHub page opens next: paste it in and add anything you noticed. Nothing is sent until you press Create there.")
+        launch(["xdg-open", ISSUE_URL])
+    save.clicked.connect(do_save); share.clicked.connect(do_share)
+    h.addStretch(1); h.addWidget(save); h.addWidget(share)
+    v.addWidget(scroll([label(summary, "h2"), grid, row],
+                       hero("Hardware Check", "Tests this PC's parts on Ultima OS. Nothing leaves your PC unless you share it.", "ultima-hwcheck")))
+    w.show()
+    sys.exit(a.exec())
+
+
+if __name__ == "__main__":
+    if "--report" in sys.argv:
+        text = report(checks())
+        open(REPORT, "w").write(text)
+        print(text, end="")
+        print(f"\nSaved to {REPORT}", file=sys.stderr)
+    else:
+        gui()

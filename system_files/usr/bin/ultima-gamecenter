@@ -1,0 +1,175 @@
+#!/usr/bin/python3
+"""Ultima Game Center: every game store and emulator in one place, plus
+performance boosts, controller checks and an honest "will my game run?" guide.
+"""
+import os
+import subprocess
+import sys
+import urllib.parse
+
+sys.path.insert(0, "/usr/lib/ultima")
+from ultima_ui import (T, app, card, hero, scroll, SideApp, label, launch, in_terminal,
+                       flatpak_installed, have, info, q, CONF)
+from PyQt6.QtWidgets import QLineEdit, QPushButton, QHBoxLayout, QWidget
+
+S = {
+    "title": {"en": "Game Center", "sw": "Kituo cha Michezo"},
+    "lib": {"en": "Stores and launchers", "sw": "Maduka na vizindua"},
+    "emu": {"en": "Retro and consoles", "sw": "Michezo ya zamani"},
+    "boost": {"en": "Performance", "sw": "Utendaji"},
+    "pads": {"en": "Controllers", "sw": "Vidhibiti"},
+    "run": {"en": "Will my game run?", "sw": "Mchezo wangu utafanya kazi?"},
+    "hero": {"en": "Play your whole library: Steam, Epic, GOG, Battle.net, EA, Ubisoft, Minecraft and classic consoles.",
+             "sw": "Cheza michezo yako yote: Steam, Epic, GOG, Battle.net, EA, Ubisoft, Minecraft na koni za zamani."},
+    "open": {"en": "Open", "sw": "Fungua"},
+    "install": {"en": "Install", "sw": "Sakinisha"},
+}
+t = T(S)
+
+LAUNCHERS = [
+    ("com.valvesoftware.Steam", "Steam", "Thousands of Windows games run through Proton, Valve's compatibility layer. Turn on Steam Play for all titles in Steam > Settings > Compatibility.", "steam"),
+    ("com.heroicgameslauncher.hgl", "Heroic", "Epic Games Store, GOG and Amazon Prime Gaming libraries.", "com.heroicgameslauncher.hgl"),
+    ("net.lutris.Lutris", "Lutris", "Battle.net, EA app, Ubisoft Connect and hundreds of install scripts.", "net.lutris.Lutris"),
+    ("com.usebottles.bottles", "Bottles", "Any other Windows game or app, each in its own bottle.", "com.usebottles.bottles"),
+    ("org.prismlauncher.PrismLauncher", "Prism Launcher", "Minecraft: Java Edition, with mods and multiple versions.", "org.prismlauncher.PrismLauncher"),
+    ("net.davidotek.pupgui2", "ProtonUp-Qt", "Installs newer Proton builds (GE-Proton) that fix many games.", "net.davidotek.pupgui2"),
+    ("com.github.Matoking.protontricks", "Protontricks", "Adds missing Windows components to a Steam game.", "com.github.Matoking.protontricks"),
+]
+EMULATORS = [
+    ("org.libretro.RetroArch", "RetroArch", "One app for dozens of classic consoles (NES, SNES, Mega Drive, Game Boy, PlayStation and more).", "org.libretro.RetroArch"),
+    ("net.pcsx2.PCSX2", "PCSX2", "PlayStation 2.", "net.pcsx2.PCSX2"),
+    ("net.rpcs3.RPCS3", "RPCS3", "PlayStation 3.", "net.rpcs3.RPCS3"),
+    ("org.ppsspp.PPSSPP", "PPSSPP", "PlayStation Portable.", "org.ppsspp.PPSSPP"),
+    ("org.DolphinEmu.dolphin-emu", "Dolphin", "GameCube and Wii.", "org.DolphinEmu.dolphin-emu"),
+    ("info.cemu.Cemu", "Cemu", "Wii U.", "info.cemu.Cemu"),
+    ("net.kuribo64.melonDS", "melonDS", "Nintendo DS.", "net.kuribo64.melonDS"),
+]
+ENV_FILE = os.path.expanduser("~/.config/environment.d/ultima-gaming.conf")
+
+
+class GameCenter(SideApp):
+    def __init__(self):
+        super().__init__(t("title"), "ultima-gamecenter")
+        self.add(t("lib"), "applications-games", lambda: self.app_page(LAUNCHERS, top=True))
+        self.add(t("emu"), "input-gaming", lambda: self.app_page(EMULATORS))
+        self.add(t("boost"), "speedometer", self.boost_page)
+        self.add(t("pads"), "input-gamepad", self.pads_page)
+        self.add(t("run"), "help-about", self.run_page)
+
+    # ---- stores and emulators ----
+    def app_page(self, items, top=False):
+        cards = []
+        for app_id, name, desc, icon in items:
+            if flatpak_installed(app_id):
+                btn = (t("open"), lambda _=0, a=app_id: launch(["flatpak", "run", a]), False)
+            else:
+                btn = (t("install"), lambda _=0, a=app_id: self.install(a), True)
+            cards.append(card(name, desc, [btn], icon=icon))
+        if top:
+            cards.insert(0, card("Steam Big Picture",
+                                 "Full screen, made for the TV and a controller, with Game Mode turned on.",
+                                 [("Start", lambda: launch(["gamemoderun", "flatpak", "run", "com.valvesoftware.Steam", "steam://open/bigpicture"]), True)],
+                                 icon="steam"))
+        return scroll(cards, hero(t("title"), t("hero"), "ultima-gamecenter") if top else None)
+
+    def install(self, app_id):
+        in_terminal(f"flatpak install -y flathub {q(app_id)} && echo && echo 'Done. You can close this window and press Open.'")
+        info(self, "Installing", "The install runs in the Terminal window. When it finishes, come back here and the button turns into Open.")
+        self.refresh()
+
+    # ---- performance ----
+    def boost_page(self):
+        overlay = os.path.exists(ENV_FILE) and "MANGOHUD=1" in open(ENV_FILE).read()
+        gm = subprocess.run(["gamemoded", "-s"], capture_output=True, text=True).stdout.strip() if have("gamemoded") else "not installed"
+        prof = subprocess.run(["powerprofilesctl", "get"], capture_output=True, text=True).stdout.strip() if have("powerprofilesctl") else "unknown"
+        cards = [
+            card("Game Mode", f"Feral GameMode raises CPU priority and clocks while a game runs. Steam games use it when their launch options say <code>gamemoderun %command%</code>.<br>Status: {gm}", []),
+            card("Performance overlay", "Shows FPS, CPU and GPU load and temperatures in every Vulkan and OpenGL game (MangoHud). Toggle with Right Shift + F12 in game." +
+                 ("<br><b>On</b> for every game. Sign out and in for changes to apply." if overlay else "<br>Off."),
+                 [("Turn off" if overlay else "Turn on for all games", lambda: self.toggle_overlay(not overlay), not overlay)]),
+            card("Power profile", f"Current: <b>{prof}</b>. Performance runs fans and clocks higher; best when plugged in.",
+                 [("Performance", lambda: self.power("performance"), True), ("Balanced", lambda: self.power("balanced"), False)]),
+            card("Gaming Space", "Switches to the Gaming space: Do Not Disturb, performance power and a dark wallpaper.",
+                 [("Switch", lambda: launch(["ultima-space", "gaming"]), False)], icon="ultima-spaces"),
+            card("Graphics drivers", self.gpu_text(), []),
+        ]
+        return scroll(cards)
+
+    def toggle_overlay(self, on):
+        os.makedirs(os.path.dirname(ENV_FILE), exist_ok=True)
+        if on:
+            with open(ENV_FILE, "w") as f:
+                f.write("# Written by Ultima Game Center\nMANGOHUD=1\n")
+        elif os.path.exists(ENV_FILE):
+            os.remove(ENV_FILE)
+        info(self, "Performance overlay", "Saved. Sign out and back in so every game picks it up.")
+        self.refresh()
+
+    def power(self, p):
+        subprocess.run(["powerprofilesctl", "set", p])
+        self.refresh()
+
+    def gpu_text(self):
+        out = subprocess.run(["lspci"], capture_output=True, text=True).stdout if have("lspci") else ""
+        gpus = [l.split(": ", 1)[1] for l in out.splitlines() if " VGA " in l or "3D controller" in l or "Display controller" in l]
+        txt = "<br>".join(gpus) or "No graphics card found."
+        if any("NVIDIA" in g for g in gpus) and not os.path.exists("/proc/driver/nvidia/version"):
+            txt += "<br><b>The NVIDIA driver is not loaded.</b> Install the NVIDIA edition of Ultima OS for full speed: <code>sudo bootc switch ghcr.io/stevedesilva4/ultima-os-nvidia:latest</code>"
+        elif os.path.exists("/proc/driver/nvidia/version"):
+            txt += "<br>NVIDIA driver loaded."
+        else:
+            txt += "<br>Intel and AMD graphics use the Mesa drivers built into Ultima OS, with Vulkan for Proton."
+        return txt
+
+    # ---- controllers ----
+    def pads_page(self):
+        pads = []
+        try:
+            for block in open("/proc/bus/input/devices").read().split("\n\n"):
+                name = handlers = ""
+                for line in block.splitlines():
+                    if line.startswith("N: Name="):
+                        name = line.split("=", 1)[1].strip('"')
+                    elif line.startswith("H: Handlers="):
+                        handlers = line.split("=", 1)[1]
+                if name and any(h.startswith("js") for h in handlers.split()) and name not in pads:
+                    pads.append(name)
+        except OSError:
+            pass
+        now = ("Connected now: <b>" + "</b>, <b>".join(pads) + "</b>") if pads else "No controller connected right now. Plug one in or pair it under Settings > Bluetooth, then reopen this page."
+        cards = [
+            card("Connected", now, [("Check again", self.refresh, False)]),
+            card("Xbox controllers", "USB and Bluetooth work out of the box. The Xbox Wireless Adapter (the USB dongle) needs the xone driver, which is not included yet, so use USB or Bluetooth.", []),
+            card("PlayStation controllers", "DualShock 4 and DualSense work over USB and Bluetooth, including the touchpad, lights and rumble.", []),
+            card("Nintendo and others", "Switch Pro and Joy-Con work over Bluetooth. 8BitDo and most generic pads work in X-input mode.", []),
+            card("Steam Input", "Steam can remap any controller for any game. Open Steam > Settings > Controller.", []),
+        ]
+        return scroll(cards)
+
+    # ---- compatibility ----
+    def run_page(self):
+        box = QWidget(); h = QHBoxLayout(box); h.setContentsMargins(0, 0, 0, 0)
+        edit = QLineEdit(); edit.setPlaceholderText("Type a game name, for example Elden Ring")
+        go = QPushButton("Check on ProtonDB"); go.setObjectName("primary")
+        go.clicked.connect(lambda: edit.text().strip() and launch(["xdg-open", "https://www.protondb.com/search?q=" + urllib.parse.quote(edit.text().strip())]))
+        edit.returnPressed.connect(go.click)
+        h.addWidget(edit, 1); h.addWidget(go)
+        cards = [
+            label("Check a game", "h2"), box,
+            card("What works", "Most single-player and many online Windows games run through Proton, often as fast as on Windows. Native Linux games, emulators and browser games all work.", []),
+            card("What does not work, and why",
+                 "Some online games use kernel-level anti-cheat that refuses to run on anything but Windows, so they will not run on any Linux system. "
+                 "Examples at the time of writing: Valorant, Fortnite, Call of Duty (recent), Rainbow Six Siege, PUBG, League of Legends and Battlefield. "
+                 "Some games that use Easy Anti-Cheat or BattlEye do work when the developer has turned on Linux support. "
+                 "The live list is at <a href='https://areweanticheatyet.com'>areweanticheatyet.com</a>.", []),
+            card("Want those games too?", "Cloud gaming runs them on a remote Windows PC and streams them to Ultima OS in Chrome: Xbox Cloud Gaming, GeForce NOW and Boosteroid.",
+                 [("Xbox Cloud Gaming", lambda: launch(["xdg-open", "https://www.xbox.com/play"]), False),
+                  ("GeForce NOW", lambda: launch(["xdg-open", "https://play.geforcenow.com"]), False)]),
+        ]
+        return scroll(cards)
+
+
+if __name__ == "__main__":
+    a = app(sys.argv, t("title"), "ultima-gamecenter")
+    w = GameCenter(); w.show()
+    sys.exit(a.exec())

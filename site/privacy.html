@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy · Ultima OS</title>
+<meta name="description" content="What Ultima OS keeps on your PC, what it sends and to whom. No ads, no tracking, no usage data.">
+<link rel="icon" href="assets/icon.png" type="image/png">
+<style>
+body{margin:0;font:16px/1.65 Inter,system-ui,sans-serif;color:#eef0f7;background:#0b0f22;-webkit-font-smoothing:antialiased}
+.wrap{width:min(780px,calc(100% - 40px));margin:0 auto;padding:40px 0 80px}
+a{color:#7fd8c8}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.12em;text-decoration:none;color:#eef0f7}
+.brand img{width:34px;height:34px}
+h1{font-size:clamp(32px,5vw,46px);letter-spacing:-.02em;margin:36px 0 6px}
+.lead{color:#a3a9c4;font-size:18px;margin:0 0 28px}
+h2{font-size:21px;margin:34px 0 8px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid rgba(255,255,255,.12);vertical-align:top}
+th{color:#a3a9c4;font-weight:600}
+.box{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:14px 18px;margin:18px 0}
+small{color:#a3a9c4}
+</style>
+</head>
+<body>
+<div class="wrap">
+<a class="brand" href="index.html"><img src="assets/icon.png" alt="">ULTIMA</a>
+<h1>Your privacy</h1>
+<p class="lead">No ads. No tracking. No usage data. Ultima OS has no account to sign up for and nothing that reports what you do.</p>
+
+<div class="box"><b>In short:</b> your files, searches, photos, assistant chats and Time Travel history stay on your PC. Ultima OS only connects to the internet to download updates and the apps you choose, and to reach services you turn on yourself.</div>
+
+<h2>What stays on your PC</h2>
+<table>
+<tr><th>Feature</th><th>What it keeps, and where</th></tr>
+<tr><td>Ultima Assistant</td><td>Runs on your PC with a local AI model by default. It remembers facts you ask it to remember (the last 50) and the last 20 requests so it can undo them, in <code>~/.config/ultima</code> and <code>~/.local/state/ultima</code>. Nothing else is kept.</td></tr>
+<tr><td>Search</td><td>The file index and photo locations are kept in your home folder (<code>~/.cache/ultima</code> and KDE's Baloo index).</td></tr>
+<tr><td>Time Travel</td><td>Hourly versions of your files in <code>~/.local/share/ultima/timeline</code>. Never uploaded.</td></tr>
+<tr><td>Hardware Check</td><td>Reports are saved in your home folder. Nothing is sent unless you press <i>Share</i> and then submit the GitHub form yourself.</td></tr>
+<tr><td>Coach, Spaces, Game Center, Dev Center, Security Lab</td><td>Settings in <code>~/.config/ultima</code>.</td></tr>
+</table>
+
+<h2>What connects to the internet, and why</h2>
+<table>
+<tr><th>Connection</th><th>Why</th><th>Can you turn it off?</th></tr>
+<tr><td>GitHub Container Registry (ghcr.io)</td><td>Checks for and downloads Ultima OS updates.</td><td>Yes. Updates are important for security, though.</td></tr>
+<tr><td>Flathub</td><td>Installs and updates apps.</td><td>Yes, in Ultima Store.</td></tr>
+<tr><td>Ollama model download</td><td>Downloads the assistant's AI model once, on first boot.</td><td>Yes: choose "No AI" in Welcome.</td></tr>
+<tr><td>Anthropic (only if you add your own API key)</td><td>Sends hard assistant requests to Claude. The key is stored only on your PC.</td><td>It is off unless you add a key.</td></tr>
+<tr><td>KDE Connect (Handoff)</td><td>Talks to your phone on your local network only.</td><td>Yes: unpair the phone.</td></tr>
+<tr><td>Weather widget</td><td>Fetches the forecast for the place you set.</td><td>Yes: remove the widget.</td></tr>
+</table>
+<p><small>Fedora's anonymous update counter ("countme") is switched off in Ultima OS. Apps you install, such as Chrome, Steam or Discord, follow their own privacy policies.</small></p>
+
+<h2>Questions</h2>
+<p>Open an issue on <a href="https://github.com/stevedesilva4/ultima-os/issues">GitHub</a>. Security problems: see <a href="https://github.com/stevedesilva4/ultima-os/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+</div>
+</body>
+</html>

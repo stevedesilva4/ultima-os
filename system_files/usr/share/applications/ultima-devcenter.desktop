@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Dev Center
+Name[sw]=Kituo cha Wasanidi
+Comment=Languages, editors, Git, containers and databases
+Exec=ultima-devcenter
+Icon=ultima-devcenter
+Categories=Development;
+Keywords=code;git;github;python;node;docker;database;
+StartupWMClass=ultima-devcenter

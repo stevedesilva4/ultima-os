@@ -1,0 +1,174 @@
+#!/usr/bin/python3
+"""Ultima Dev Center: languages, editors, Git and GitHub, containers and
+databases, set up in a few clicks.
+"""
+import os
+import re
+import subprocess
+import sys
+
+sys.path.insert(0, "/usr/lib/ultima")
+from ultima_ui import (T, app, card, hero, scroll, SideApp, label, launch, in_terminal,
+                       flatpak_installed, have, info, q)
+from PyQt6.QtWidgets import QApplication, QFormLayout, QLineEdit, QPushButton, QWidget, QFrame
+
+S = {
+    "title": {"en": "Dev Center", "sw": "Kituo cha Wasanidi"},
+    "langs": {"en": "Languages", "sw": "Lugha za programu"},
+    "editors": {"en": "Editors and IDEs", "sw": "Vihariri"},
+    "git": {"en": "Git and GitHub", "sw": "Git na GitHub"},
+    "boxes": {"en": "Containers", "sw": "Makontena"},
+    "db": {"en": "Databases", "sw": "Hifadhidata"},
+}
+t = T(S)
+
+LANGS = [  # (name, command that prints a version, docs)
+    ("Python", ["python3", "--version"], "pip, pipx and virtual environments included."),
+    ("Node.js", ["node", "--version"], "With npm. Use <code>npx</code> for project tools."),
+    ("Go", ["go", "version"], ""),
+    ("Rust", ["rustc", "--version"], "With cargo."),
+    ("Java", ["java", "-version"], "OpenJDK with Maven."),
+    ("C and C++", ["gcc", "--version"], "GCC, Clang, CMake, Ninja, GDB and LLDB."),
+    (".NET", ["dotnet", "--version"], "C# and F#."),
+    ("PHP", ["php", "--version"], ""),
+    ("Ruby", ["ruby", "--version"], ""),
+    ("Lua", ["lua", "-v"], ""),
+]
+EDITORS = [
+    ("com.visualstudio.code", "Visual Studio Code", "Microsoft's editor with every extension."),
+    ("com.jetbrains.PyCharm-Community", "PyCharm", "Python IDE."),
+    ("com.jetbrains.IntelliJ-IDEA-Community", "IntelliJ IDEA", "Java and Kotlin IDE."),
+    ("com.google.AndroidStudio", "Android Studio", "Android apps."),
+    ("dev.zed.Zed", "Zed", "A very fast editor with built-in AI and collaboration."),
+    ("org.kde.kate", "Kate", "Light, quick editor (built in)."),
+]
+BOXES = [
+    ("ultima-ubuntu", "Ubuntu 24.04", "docker.io/library/ubuntu:24.04", "For guides that say apt install."),
+    ("ultima-debian", "Debian 12", "docker.io/library/debian:12", "Also used by Ultima to run .deb apps."),
+    ("ultima-arch", "Arch Linux", "docker.io/library/archlinux:latest", "The newest versions of everything, plus the AUR."),
+    ("ultima-fedora", "Fedora", "registry.fedoraproject.org/fedora-toolbox:latest", "A mutable Fedora for dnf installs."),
+]
+DBS = [
+    ("ultima-postgres", "PostgreSQL 16", "docker.io/library/postgres:16", "-e POSTGRES_PASSWORD=dev -p 5432:5432", "postgres://postgres:dev@localhost:5432/postgres"),
+    ("ultima-mysql", "MySQL 8", "docker.io/library/mysql:8", "-e MYSQL_ROOT_PASSWORD=dev -p 3306:3306", "mysql://root:dev@localhost:3306"),
+    ("ultima-redis", "Redis 7", "docker.io/library/redis:7", "-p 6379:6379", "redis://localhost:6379"),
+    ("ultima-mongo", "MongoDB 7", "docker.io/library/mongo:7", "-p 27017:27017", "mongodb://localhost:27017"),
+]
+
+
+def run(argv):
+    try:
+        r = subprocess.run(argv, capture_output=True, text=True, timeout=10)
+        return (r.stdout or r.stderr).strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def version(argv):
+    if not have(argv[0]):
+        return None
+    out = run(argv).splitlines()
+    m = re.search(r"\d+(\.\d+)+", out[0] if out else "")
+    return m.group(0) if m else (out[0] if out else "installed")
+
+
+class Dev(SideApp):
+    def __init__(self):
+        super().__init__(t("title"), "ultima-devcenter")
+        self.add(t("langs"), "code-context", self.langs)
+        self.add(t("editors"), "accessories-text-editor", self.editors)
+        self.add(t("git"), "vcs-normal", self.git)
+        self.add(t("boxes"), "virtualbox", self.boxes)
+        self.add(t("db"), "server-database", self.dbs)
+
+    def langs(self):
+        cards = []
+        for name, argv, note in LANGS:
+            v = version(argv)
+            cards.append(card(name, (f"Version {v}. " if v else "Not installed. ") + note, []))
+        return scroll(cards, hero(t("title"), "Everything a developer needs, already installed. Pick a section on the left.", "ultima-devcenter"))
+
+    def editors(self):
+        cards = []
+        for app_id, name, desc in EDITORS:
+            if app_id == "org.kde.kate":
+                ok = have("kate"); start = ["kate"]
+            else:
+                ok = flatpak_installed(app_id); start = ["flatpak", "run", app_id]
+            btn = ("Open", lambda _=0, s=start: launch(s), False) if ok else \
+                  ("Install", lambda _=0, a=app_id: in_terminal(f"flatpak install -y flathub {q(a)}"), True)
+            cards.append(card(name, desc, [btn]))
+        return scroll(cards)
+
+    def git(self):
+        name = run(["git", "config", "--global", "user.name"])
+        email = run(["git", "config", "--global", "user.email"])
+        form = QFrame(); form.setObjectName("card")
+        fl = QFormLayout(form); fl.setContentsMargins(16, 12, 16, 12)
+        n, e = QLineEdit(name), QLineEdit(email)
+        n.setPlaceholderText("Your name"); e.setPlaceholderText("you@example.com")
+        save = QPushButton("Save"); save.setObjectName("primary")
+
+        def do_save():
+            subprocess.run(["git", "config", "--global", "user.name", n.text().strip()])
+            subprocess.run(["git", "config", "--global", "user.email", e.text().strip()])
+            subprocess.run(["git", "config", "--global", "init.defaultBranch", "main"])
+            info(self, "Git", "Saved. New commits will use this name and email.")
+        save.clicked.connect(do_save)
+        fl.addRow(label("<b>Who you are in Git</b>"))
+        fl.addRow("Name", n); fl.addRow("Email", e); fl.addRow("", save)
+
+        key = os.path.expanduser("~/.ssh/id_ed25519.pub")
+        has_key = os.path.exists(key)
+        gh_ok = have("gh") and subprocess.run(["gh", "auth", "status"], capture_output=True).returncode == 0
+        return scroll([
+            form,
+            card("SSH key", "Lets you push to GitHub and log in to servers without a password." +
+                 ("<br>You have a key. Copy it and paste it at github.com/settings/keys." if has_key else "<br>You don't have one yet."),
+                 [("Copy public key", lambda: self.copy_key(key), True)] if has_key else
+                 [("Create key", lambda: in_terminal(f"ssh-keygen -t ed25519 -C {q(e.text() or 'ultima')} -f ~/.ssh/id_ed25519"), True)]),
+            card("GitHub", "Signed in to the GitHub command line." if gh_ok else "Sign in once, and git push, pull requests and clones just work.",
+                 [] if gh_ok else [("Sign in to GitHub", lambda: in_terminal("gh auth login --web --git-protocol https && gh auth setup-git"), True)]),
+            card("GitHub Desktop", "A friendly app for commits and branches.",
+                 [("Open", lambda: launch(["flatpak", "run", "io.github.shiftey.Desktop"]), False)]),
+        ])
+
+    def copy_key(self, path):
+        QApplication.clipboard().setText(open(path).read().strip())
+        info(self, "SSH key", "Copied. Paste it at github.com/settings/keys.")
+
+    def boxes(self):
+        listing = run(["distrobox", "list", "--no-color"]) if have("distrobox") else ""
+        cards = [card("Why containers", "Each container is a full Linux system that shares your home folder and screen. "
+                      "Install anything inside without risk to Ultima OS. Apps you install there can be added to the start menu with "
+                      "<code>distrobox-export --app NAME</code>.", [])]
+        for name, title, image, desc in BOXES:
+            if name in listing:
+                btn = ("Open terminal", lambda _=0, n=name: in_terminal(f"distrobox enter {n}", hold=False), False)
+            else:
+                btn = ("Create", lambda _=0, n=name, i=image: in_terminal(f"distrobox create --yes --name {n} --image {i} && distrobox enter {n}", hold=False), True)
+            cards.append(card(title, desc, [btn]))
+        cards.append(card("Podman and Docker", "Podman runs Docker images and understands docker and docker compose commands.",
+                          [("Open Podman Desktop", lambda: launch(["flatpak", "run", "io.podman_desktop.PodmanDesktop"]), False)]))
+        return scroll(cards)
+
+    def dbs(self):
+        running = run(["podman", "ps", "--format", "{{.Names}}"]).split() if have("podman") else []
+        cards = [card("Local databases", "Starts a database for development in a container. Passwords are <code>dev</code>: never use these for real data.", [])]
+        for name, title, image, args, url in DBS:
+            if name in running:
+                cards.append(card(title, f"Running at <code>{url}</code>",
+                                  [("Stop", lambda _=0, n=name: (run(["podman", "stop", n]), self.refresh()), False)]))
+            else:
+                cmd = f"podman start {name} 2>/dev/null || podman run -d --name {name} {args} {image}"
+                cards.append(card(title, f"Will run at <code>{url}</code>",
+                                  [("Start", lambda _=0, c=cmd: (in_terminal(c + " && echo Started."), None), True)]))
+        cards.append(card("DBeaver", "Browse and query any of these databases.",
+                          [("Open", lambda: launch(["flatpak", "run", "io.dbeaver.DBeaverCommunity"]), False)]))
+        return scroll(cards)
+
+
+if __name__ == "__main__":
+    a = app(sys.argv, t("title"), "ultima-devcenter")
+    w = Dev(); w.show()
+    sys.exit(a.exec())

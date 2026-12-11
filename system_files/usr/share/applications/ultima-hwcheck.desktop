@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Hardware Check
+Name[sw]=Ukaguzi wa Vifaa
+Comment=Test this PC's Wi-Fi, sound, camera, battery and more
+Exec=ultima-hwcheck
+Icon=ultima-hwcheck
+Categories=System;Settings;
+Keywords=hardware;drivers;wifi;test;report;
+StartupWMClass=ultima-hwcheck

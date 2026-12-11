@@ -25,6 +25,9 @@ dev         io.github.shiftey.Desktop                         GitHub Desktop
 dev         com.getpostman.Postman                            Postman for testing APIs
 dev         io.dbeaver.DBeaverCommunity                       DBeaver database tool
 dev         io.podman_desktop.PodmanDesktop                   Podman Desktop for containers
+dev         dev.zed.Zed                                       Zed, a fast editor with built-in AI
+dev         me.iepure.devtoolbox                              Dev Toolbox: JSON, Base64, JWT, regex and more
+dev         org.gnome.Boxes                                   Boxes, for virtual machines (Windows, other Linux)
 
 # --- Creative ---
 creative    org.gimp.GIMP                                     GIMP photo editor
@@ -48,3 +51,17 @@ social      com.spotify.Client                                Spotify
 games       com.valvesoftware.Steam                           Steam, with Proton for Windows games
 games       com.heroicgameslauncher.hgl                       Heroic for Epic, GOG and Amazon games
 games       net.lutris.Lutris                                 Lutris game manager
+games       org.prismlauncher.PrismLauncher                   Prism Launcher for Minecraft: Java Edition
+games       net.davidotek.pupgui2                             ProtonUp-Qt, installs newer Proton builds
+games       com.github.Matoking.protontricks                  Protontricks, fixes for single Steam games
+games       org.libretro.RetroArch                            RetroArch, classic consoles in one app
+games       net.pcsx2.PCSX2                                   PCSX2, PlayStation 2
+games       net.rpcs3.RPCS3                                   RPCS3, PlayStation 3
+games       org.ppsspp.PPSSPP                                 PPSSPP, PlayStation Portable
+games       org.DolphinEmu.dolphin-emu                        Dolphin, GameCube and Wii
+games       info.cemu.Cemu                                    Cemu, Wii U
+games       net.kuribo64.melonDS                              melonDS, Nintendo DS
+
+# --- Security Lab ---
+security    org.zaproxy.ZAP                                   OWASP ZAP web app scanner
+security    org.ghidra_sre.Ghidra                             Ghidra reverse-engineering suite

@@ -19,7 +19,7 @@ tasks.writeConfig("launchers", [
     "applications:com.google.Chrome.desktop",
     "applications:com.visualstudio.code.desktop",
     "applications:org.libreoffice.LibreOffice.desktop",
-    "applications:com.usebottles.bottles.desktop",
+    "applications:ultima-gamecenter.desktop",
     "applications:org.kde.discover.desktop"
 ])
 taskbar.addWidget("org.kde.plasma.marginsseparator")

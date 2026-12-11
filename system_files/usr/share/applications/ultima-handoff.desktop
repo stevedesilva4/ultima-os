@@ -4,6 +4,6 @@ Name=Handoff
 GenericName=Continue on your phone
 Comment=Move links, files, the clipboard and music between your phone and this PC
 Exec=ultima-handoff
-Icon=kdeconnect
+Icon=ultima-handoff
 Categories=Network;Utility;
 Keywords=phone;android;iphone;kde connect;share;send;

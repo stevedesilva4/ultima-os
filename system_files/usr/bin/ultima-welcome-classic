@@ -1,0 +1,72 @@
+#!/bin/bash
+# First-run setup, shown once at a user's first login. Three short screens:
+#   1. desktop layout   2. look (theme, accent, glass)   3. the assistant's AI
+# Run it again any time with:  ultima-welcome-classic --again
+set -u
+conf="${XDG_CONFIG_HOME:-$HOME/.config}/ultima"
+flag="$conf/welcome-done"
+[ "${1:-}" = "--again" ] && rm -f "$flag"
+[ -e "$flag" ] && exit 0
+mkdir -p "$conf"
+[ "${1:-}" = "--again" ] || sleep 4   # let Plasma finish starting
+
+title="Welcome to Ultima OS"
+icon=ultima-os
+
+# 1. Layout
+layout=$(kdialog --title "$title (1 of 3)" --icon "$icon" \
+    --radiolist "<h3>Welcome to Ultima OS</h3>How would you like your desktop?" \
+    ultima   "Ultima: centered taskbar and start menu, like Windows 12 (recommended)" on \
+    familiar "Familiar: classic taskbar with the start menu on the left" off \
+    polished "Polished: top bar and dock, like a Mac" off) || layout=ultima
+
+# 2. Look
+look=$(kdialog --title "$title (2 of 3)" --icon "$icon" \
+    --radiolist "<h3>Pick a look</h3>Liquid glass makes panels and menus clear glass that bends what's behind them." \
+    dark-liquid  "Dark, liquid glass (recommended)" on \
+    light-liquid "Light, liquid glass" off \
+    dark-frosted "Dark, frosted glass" off \
+    light-solid  "Light, solid (best for older PCs)" off) || look=dark-liquid
+accent=$(kdialog --title "$title (2 of 3)" --icon "$icon" \
+    --combobox "Accent colour" Blue Purple Teal Orange Red Pink --default Blue) || accent=Blue
+
+# 3. Assistant
+ai=$(kdialog --title "$title (3 of 3)" --icon "$icon" \
+    --radiolist "<h3>Ultima Assistant</h3>Press <b>Meta+Space</b> and ask your PC to do things, like “tidy my Downloads”.<br>It always asks before installing apps or moving files." \
+    local "Private: AI runs on this PC, works offline (recommended)" on \
+    cloud "Also use a cloud model for hard requests (needs your Anthropic API key)" off \
+    off   "Don't use AI; understand simple requests only" off) || ai=local
+
+touch "$flag"
+
+# Apply. The layout comes last because it restarts the panels.
+case "$look" in
+    dark-*)  plasma-apply-colorscheme BreezeDark >/dev/null 2>&1 ;;
+    light-*) plasma-apply-colorscheme BreezeLight >/dev/null 2>&1 ;;
+esac
+case "$accent" in
+    Purple) hex="#8b5cf6" ;; Teal) hex="#12a594" ;; Orange) hex="#f76b15" ;;
+    Red) hex="#e5484d" ;; Pink) hex="#d6409f" ;; *) hex="#3a78f0" ;;
+esac
+plasma-apply-colorscheme --accent-color "$hex" >/dev/null 2>&1 || true
+glass=${look#*-}; [ "$glass" = solid ] && glass=off
+ultima-assistant --do set_glass "{\"level\": \"$glass\"}" >/dev/null 2>&1 || true
+
+case "$ai" in
+    cloud)
+        key=$(kdialog --title "$title" --password "Paste your Anthropic API key. It is stored only on this PC, readable by you alone.") || key=""
+        if [ -n "$key" ]; then
+            umask 077
+            printf '%s\n' "$key" > "$conf/anthropic-key"
+        fi
+        ;;
+    off)
+        printf '{"backend": "rules"}\n' > "$conf/assistant.json"
+        ;;
+esac
+
+if [ "$layout" != "ultima" ]; then
+    /usr/bin/ultima-layout "$layout" >/dev/null 2>&1
+fi
+notify-send -a "Ultima OS" -i ultima-os "You're all set" \
+    "Your apps are installing in the background. Press Meta+Space to ask Ultima for anything."
