@@ -38,9 +38,9 @@ fi
 # the build log, so a renamed package never disappears silently.
 PKGS_DESKTOP="okular gwenview ark kate kcalc spectacle plasma-systemmonitor plasma-firewall
     fastfetch kdialog kvantum kde-connect python3-pyqt6 python3-dbus rsync perl-Image-ExifTool
-    waydroid distrobox thermald libva-intel-driver glibc-langpack-sw
+    waydroid distrobox thermald glibc-langpack-sw
     rsms-inter-fonts jetbrains-mono-fonts-all google-noto-emoji-fonts"
-PKGS_GAMING="gamescope gamemode mangohud vkBasalt goverlay steam-devices game-devices-udev
+PKGS_GAMING="gamescope gamemode mangohud vkBasalt goverlay steam-devices
     piper libratbag-ratbagd vulkan-tools"
 PKGS_DEV="git git-lfs gh gcc gcc-c++ clang llvm lldb make cmake ninja-build gdb valgrind strace ltrace
     python3-pip python3-devel pipx python3-virtualenv nodejs npm golang rust cargo
@@ -48,7 +48,7 @@ PKGS_DEV="git git-lfs gh gcc gcc-c++ clang llvm lldb make cmake ninja-build gdb 
     sqlite postgresql android-tools podman-compose podman-docker
     neovim tmux btop htop jq yq ripgrep fd-find bat ShellCheck httpie"
 PKGS_SECURITY="nmap nmap-ncat wireshark tcpdump masscan ettercap hping3 socat mtr whois bind-utils
-    traceroute wireguard-tools openvpn iw aircrack-ng john hashcat hydra nikto sqlmap
+    traceroute wireguard-tools openvpn iw aircrack-ng john hashcat hydra
     binwalk rizin testdisk sleuthkit lynis clamav clamav-update mokutil"
 # shellcheck disable=SC2086
 dnf5 install -y --skip-unavailable --skip-broken $PKGS_DESKTOP $PKGS_GAMING $PKGS_DEV $PKGS_SECURITY

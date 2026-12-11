@@ -91,4 +91,10 @@ jobs:
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: |
           cosign login ghcr.io -u "${{ github.actor }}" -p "${{ secrets.GITHUB_TOKEN }}"
-          cosign sign --yes "${IMAGE_REGISTRY}/${IMAGE_NAME}@${DIGEST}"
+          # Sigstore's public log (Rekor) sometimes has short outages: retry
+          # for about 10 minutes before failing the build.
+          for i in 1 2 3 4 5; do
+            cosign sign --yes "${IMAGE_REGISTRY}/${IMAGE_NAME}@${DIGEST}" && exit 0
+            echo "Signing failed (attempt $i), retrying in $((i * 30)) seconds"; sleep $((i * 30))
+          done
+          exit 1

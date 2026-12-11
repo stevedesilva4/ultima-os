@@ -7,7 +7,7 @@
 | Area | Tools |
 | --- | --- |
 | Network | Nmap, Ncat, Wireshark, tcpdump, Masscan, Ettercap, hping3, socat, mtr, WireGuard, OpenVPN |
-| Websites | OWASP ZAP (Flathub), sqlmap, Nikto, whois, dig |
+| Websites | OWASP ZAP (Flathub), whois, dig. sqlmap and Nikto aren't in Fedora, so they come with the Kali toolbox (*Top 10* includes sqlmap; *Web apps* includes Nikto). |
 | Passwords | John the Ripper, hashcat, Hydra |
 | Wi-Fi | Aircrack-ng, iw (needs an adapter with monitor mode) |
 | Reverse engineering | Ghidra (Flathub), Rizin, binwalk, GDB, strace, ltrace |
